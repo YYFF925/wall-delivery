@@ -1,0 +1,47 @@
+<mujoco model="factory_mjcf">
+  <!-- Converted from Factory.usd (z_shift=0.0000m) -->
+  <asset>
+    <texture name="tex_Factory_00" type="2d" file="textures/Factory_00.png"/>
+    <texture name="tex_Factory_01" type="2d" file="textures/Factory_01.png"/>
+    <texture name="tex_Factory_02" type="2d" file="textures/Factory_02.png"/>
+    <texture name="tex_Factory_03" type="2d" file="textures/Factory_03.png"/>
+    <texture name="tex_Factory_04" type="2d" file="textures/Factory_04.png"/>
+    <texture name="tex_Factory_05" type="2d" file="textures/Factory_05.png"/>
+    <mesh name="scene_Part_0000" file="meshes/Part_0000.obj" inertia="shell"/>
+    <material name="mat_scene_Part_0000" texture="tex_Factory_00" emission="0.35" specular="0.10" shininess="0.20"/>
+    <mesh name="scene_Part_0001_mat0" file="meshes/Part_0001_mat0.obj" inertia="shell"/>
+    <material name="mat_scene_Part_0001_mat0" texture="tex_Factory_01" emission="0.35" specular="0.10" shininess="0.20"/>
+    <mesh name="scene_Part_0001_mat1" file="meshes/Part_0001_mat1.obj" inertia="shell"/>
+    <material name="mat_scene_Part_0001_mat1" texture="tex_Factory_02" emission="0.35" specular="0.10" shininess="0.20"/>
+    <mesh name="scene_Part_0002" file="meshes/Part_0002.obj" inertia="shell"/>
+    <material name="mat_scene_Part_0002" texture="tex_Factory_01" emission="0.35" specular="0.10" shininess="0.20"/>
+    <mesh name="scene_Part_0003" file="meshes/Part_0003.obj" inertia="shell"/>
+    <material name="mat_scene_Part_0003" texture="tex_Factory_01" emission="0.35" specular="0.10" shininess="0.20"/>
+    <mesh name="scene_Part_0004" file="meshes/Part_0004.obj" inertia="shell"/>
+    <material name="mat_scene_Part_0004" texture="tex_Factory_01" emission="0.35" specular="0.10" shininess="0.20"/>
+    <mesh name="scene_Part_0005_mat0" file="meshes/Part_0005_mat0.obj" inertia="shell"/>
+    <material name="mat_scene_Part_0005_mat0" texture="tex_Factory_03" emission="0.35" specular="0.10" shininess="0.20"/>
+    <mesh name="scene_Part_0005_mat1" file="meshes/Part_0005_mat1.obj" inertia="shell"/>
+    <material name="mat_scene_Part_0005_mat1" texture="tex_Factory_01" emission="0.35" specular="0.10" shininess="0.20"/>
+    <mesh name="scene_Part_0006_mat0" file="meshes/Part_0006_mat0.obj" inertia="shell"/>
+    <material name="mat_scene_Part_0006_mat0" texture="tex_Factory_04" emission="0.35" specular="0.10" shininess="0.20"/>
+    <mesh name="scene_Part_0006_mat1" file="meshes/Part_0006_mat1.obj" inertia="shell"/>
+    <material name="mat_scene_Part_0006_mat1" texture="tex_Factory_05" emission="0.35" specular="0.10" shininess="0.20"/>
+    <mesh name="scene_Part_0007" file="meshes/Part_0007.obj" inertia="shell"/>
+    <material name="mat_scene_Part_0007" texture="tex_Factory_01" emission="0.35" specular="0.10" shininess="0.20"/>
+  </asset>
+  <worldbody>
+    <geom name="scene_floor_col" type="plane" pos="0 0 0" size="30 30 0.1" group="3" contype="1" conaffinity="1"/>
+    <geom name="vis_scene_Part_0000" type="mesh" mesh="scene_Part_0000" material="mat_scene_Part_0000" group="2" contype="0" conaffinity="0"/>
+    <geom name="vis_scene_Part_0001_mat0" type="mesh" mesh="scene_Part_0001_mat0" material="mat_scene_Part_0001_mat0" group="2" contype="0" conaffinity="0"/>
+    <geom name="vis_scene_Part_0001_mat1" type="mesh" mesh="scene_Part_0001_mat1" material="mat_scene_Part_0001_mat1" group="2" contype="0" conaffinity="0"/>
+    <geom name="vis_scene_Part_0002" type="mesh" mesh="scene_Part_0002" material="mat_scene_Part_0002" group="2" contype="0" conaffinity="0"/>
+    <geom name="vis_scene_Part_0003" type="mesh" mesh="scene_Part_0003" material="mat_scene_Part_0003" group="2" contype="0" conaffinity="0"/>
+    <geom name="vis_scene_Part_0004" type="mesh" mesh="scene_Part_0004" material="mat_scene_Part_0004" group="2" contype="0" conaffinity="0"/>
+    <geom name="vis_scene_Part_0005_mat0" type="mesh" mesh="scene_Part_0005_mat0" material="mat_scene_Part_0005_mat0" group="2" contype="0" conaffinity="0"/>
+    <geom name="vis_scene_Part_0005_mat1" type="mesh" mesh="scene_Part_0005_mat1" material="mat_scene_Part_0005_mat1" group="2" contype="0" conaffinity="0"/>
+    <geom name="vis_scene_Part_0006_mat0" type="mesh" mesh="scene_Part_0006_mat0" material="mat_scene_Part_0006_mat0" group="2" contype="0" conaffinity="0"/>
+    <geom name="vis_scene_Part_0006_mat1" type="mesh" mesh="scene_Part_0006_mat1" material="mat_scene_Part_0006_mat1" group="2" contype="0" conaffinity="0"/>
+    <geom name="vis_scene_Part_0007" type="mesh" mesh="scene_Part_0007" material="mat_scene_Part_0007" group="2" contype="0" conaffinity="0"/>
+  </worldbody>
+</mujoco>

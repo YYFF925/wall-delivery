@@ -1,0 +1,19 @@
+[project]
+name = "wall-delivery-sim"
+version = "0.1.0"
+description = "Headless multi-camera simulation data generation pipeline for wall painting/grinding robots (LeRobot v3.0)"
+readme = "README.md"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "usd-core",
+    "mujoco",
+    "sapien",
+    "numpy",
+    "scipy",
+    "pillow",
+    "opencv-python",
+    "pyarrow",
+    "pandas",
+    "pyyaml",
+    "tqdm",
+]

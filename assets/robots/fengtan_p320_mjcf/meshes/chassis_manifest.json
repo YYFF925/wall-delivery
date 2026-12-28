@@ -1,0 +1,2193 @@
+{
+  "schema_version": "1.0",
+  "units": "meters",
+  "stl_format": "binary",
+  "meshes_root": "01_robot_model/meshes",
+  "stowed_bbox": {
+    "min": [
+      -0.7,
+      -0.54,
+      0.0
+    ],
+    "max": [
+      0.7,
+      0.54,
+      1.78
+    ]
+  },
+  "computed_stowed_bbox": {
+    "min": [
+      -0.7,
+      -0.54,
+      0.0
+    ],
+    "max": [
+      0.7,
+      0.54,
+      1.78
+    ]
+  },
+  "swerve_mount_positions": {
+    "fl": [
+      0.48,
+      0.38,
+      0.22
+    ],
+    "fr": [
+      0.48,
+      -0.38,
+      0.22
+    ],
+    "rl": [
+      -0.48,
+      0.38,
+      0.22
+    ],
+    "rr": [
+      -0.48,
+      -0.38,
+      0.22
+    ]
+  },
+  "wheel_offset": [
+    0.0,
+    0.0,
+    -0.095
+  ],
+  "wheel_radius": 0.125,
+  "wheel_width": 0.06,
+  "mast_fixed_pos": [
+    0.28,
+    0.0,
+    0.22
+  ],
+  "mast_stage1_pos": [
+    0.28,
+    0.0,
+    0.24
+  ],
+  "mast_stage1_range": [
+    0.0,
+    1.6
+  ],
+  "mast_stage2_pos": [
+    0.0,
+    0.0,
+    0.04
+  ],
+  "mast_stage2_range": [
+    0.0,
+    1.6
+  ],
+  "arm_mount_in_stage2": [
+    0.24,
+    0.0,
+    1.24
+  ],
+  "arm_mount_world_lift0": [
+    0.52,
+    0.0,
+    1.52
+  ],
+  "arm_mount_world_lift_max": [
+    0.52,
+    0.0,
+    4.72
+  ],
+  "stage2_top_z_local": 1.5,
+  "stage2_top_world_z_lift0": 1.78,
+  "bellows_s1_pos": [
+    0.28,
+    0.0,
+    0.24
+  ],
+  "bellows_s2_pos": [
+    0.0,
+    0.0,
+    0.04
+  ],
+  "bellows_segment_z_range": [
+    1.0,
+    1.46
+  ],
+  "bellows_segment_height": 0.45999999999999996,
+  "bellows_ratios": [
+    0.25,
+    0.5,
+    0.75,
+    1.0
+  ],
+  "bellows_materials": {
+    "spray": {
+      "name": "mat_bellows_black",
+      "rgba": [
+        0.115,
+        0.12,
+        0.13,
+        1.0
+      ]
+    },
+    "sander": {
+      "name": "mat_bellows_silver",
+      "rgba": [
+        0.62,
+        0.64,
+        0.67,
+        1.0
+      ]
+    }
+  },
+  "bellows_overlap_check": {
+    "fixed_to_s1_p1_overlap": 0.08,
+    "s1_adjacent_overlap": 0.06,
+    "s1_top_to_s2_p1_overlap": 0.06,
+    "s2_adjacent_overlap": 0.06,
+    "s2_p4_top_world_z_at_full": 4.94,
+    "stage2_top_world_z_at_full": 4.98
+  },
+  "summary": {
+    "total_stl_files": 52,
+    "chassis_stl_count": 25,
+    "lift_stl_count": 17,
+    "station_stl_count": 10,
+    "total_triangles": 52732,
+    "all_binary_valid": true,
+    "all_components_watertight": true
+  },
+  "parts": {
+    "chassis": [
+      {
+        "name": "chassis_frame_steel",
+        "filename": "chassis_frame_steel.stl",
+        "path": "chassis/chassis_frame_steel.stl",
+        "body": "fengtan_base",
+        "material": "mat_steel_dark",
+        "rgba": [
+          0.175,
+          0.19,
+          0.21,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Welded steel chassis frame, sump well, ribs, and swerve bearing turrets",
+        "stats": {
+          "file_size_bytes": 50284,
+          "triangles": 1004,
+          "vertices": 560,
+          "min_face_area": 0.00026464580216885373,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 30,
+          "bbox_min": [
+            -0.655,
+            -0.5,
+            0.0775
+          ],
+          "bbox_max": [
+            0.655,
+            0.5,
+            1.61
+          ]
+        }
+      },
+      {
+        "name": "chassis_shell_teal",
+        "filename": "chassis_shell_teal.stl",
+        "path": "chassis/chassis_shell_teal.stl",
+        "body": "fengtan_base",
+        "material": "mat_fengtan_teal",
+        "rgba": [
+          0.157,
+          0.588,
+          0.596,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Signature Fengtan teal sheet metal skirt, deck, and rounded-shoulder upper cabinet",
+        "stats": {
+          "file_size_bytes": 169884,
+          "triangles": 3396,
+          "vertices": 1720,
+          "min_face_area": 2.0733112182045453e-06,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 13,
+          "bbox_min": [
+            -0.69,
+            -0.53,
+            0.085
+          ],
+          "bbox_max": [
+            0.69,
+            0.53,
+            1.71
+          ]
+        }
+      },
+      {
+        "name": "chassis_trim_dark_teal",
+        "filename": "chassis_trim_dark_teal.stl",
+        "path": "chassis/chassis_trim_dark_teal.stl",
+        "body": "fengtan_base",
+        "material": "mat_fengtan_dark_teal",
+        "rgba": [
+          0.095,
+          0.34,
+          0.36,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Dark teal recessed trim bezels, service hatch frames, and ventilation louvers",
+        "stats": {
+          "file_size_bytes": 32884,
+          "triangles": 656,
+          "vertices": 384,
+          "min_face_area": 3.5040857328786925e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 30,
+          "bbox_min": [
+            -0.68574,
+            -0.536,
+            0.132
+          ],
+          "bbox_max": [
+            0.41,
+            0.536,
+            1.57
+          ]
+        }
+      },
+      {
+        "name": "chassis_louver_accent_metal",
+        "filename": "chassis_louver_accent_metal.stl",
+        "path": "chassis/chassis_louver_accent_metal.stl",
+        "body": "fengtan_base",
+        "material": "mat_stainless_metal",
+        "rgba": [
+          0.76,
+          0.78,
+          0.805,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Brushed aluminum brand badge plates, emblem discs, and deck scuff strips",
+        "stats": {
+          "file_size_bytes": 19484,
+          "triangles": 388,
+          "vertices": 208,
+          "min_face_area": 4.586943407991484e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 7,
+          "bbox_min": [
+            -0.32,
+            -0.481,
+            0.436
+          ],
+          "bbox_max": [
+            0.675,
+            0.481,
+            1.284
+          ]
+        }
+      },
+      {
+        "name": "chassis_bumper_rubber",
+        "filename": "chassis_bumper_rubber.stl",
+        "path": "chassis/chassis_bumper_rubber.stl",
+        "body": "fengtan_base",
+        "material": "mat_rubber_black",
+        "rgba": [
+          0.105,
+          0.11,
+          0.12,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "FT-600 continuous perimeter black rubber safety edge bumper and lower splash trim",
+        "stats": {
+          "file_size_bytes": 52884,
+          "triangles": 1056,
+          "vertices": 528,
+          "min_face_area": 3.58947552973606e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 2,
+          "bbox_min": [
+            -0.7,
+            -0.54,
+            0.079
+          ],
+          "bbox_max": [
+            0.7,
+            0.54,
+            0.318
+          ]
+        }
+      },
+      {
+        "name": "chassis_rear_doors_teal",
+        "filename": "chassis_rear_doors_teal.stl",
+        "path": "chassis/chassis_rear_doors_teal.stl",
+        "body": "fengtan_base",
+        "material": "mat_fengtan_teal",
+        "rgba": [
+          0.157,
+          0.588,
+          0.596,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Rear double-door electric control cabinet panels with center seam",
+        "stats": {
+          "file_size_bytes": 24084,
+          "triangles": 480,
+          "vertices": 244,
+          "min_face_area": 2.32201759234296e-06,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 2,
+          "bbox_min": [
+            -0.678,
+            -0.354,
+            0.53
+          ],
+          "bbox_max": [
+            -0.66,
+            0.354,
+            1.56
+          ]
+        }
+      },
+      {
+        "name": "chassis_door_hardware_metal",
+        "filename": "chassis_door_hardware_metal.stl",
+        "path": "chassis/chassis_door_hardware_metal.stl",
+        "body": "fengtan_base",
+        "material": "mat_stainless_metal",
+        "rgba": [
+          0.76,
+          0.78,
+          0.805,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Stainless hinges, recessed lock latches, and rear high-pressure Connector A union",
+        "stats": {
+          "file_size_bytes": 34284,
+          "triangles": 684,
+          "vertices": 394,
+          "min_face_area": 1.5498562777160885e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 26,
+          "bbox_min": [
+            -0.696,
+            -0.485,
+            0.497
+          ],
+          "bbox_max": [
+            -0.023,
+            0.485,
+            1.4675
+          ]
+        }
+      },
+      {
+        "name": "chassis_control_panel_dark",
+        "filename": "chassis_control_panel_dark.stl",
+        "path": "chassis/chassis_control_panel_dark.stl",
+        "body": "fengtan_base",
+        "material": "mat_panel_dark",
+        "rgba": [
+          0.13,
+          0.145,
+          0.165,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Upper-right side recessed control panel bezel and switch collars",
+        "stats": {
+          "file_size_bytes": 15284,
+          "triangles": 304,
+          "vertices": 160,
+          "min_face_area": 2.3828616987131568e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 4,
+          "bbox_min": [
+            -0.525,
+            -0.497,
+            1.126
+          ],
+          "bbox_max": [
+            -0.315,
+            -0.46,
+            1.535
+          ]
+        }
+      },
+      {
+        "name": "chassis_ctrl_key_metal",
+        "filename": "chassis_ctrl_key_metal.stl",
+        "path": "chassis/chassis_ctrl_key_metal.stl",
+        "body": "fengtan_base",
+        "material": "mat_stainless_metal",
+        "rgba": [
+          0.76,
+          0.78,
+          0.805,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Main power key switch bezel and metallic key handle",
+        "stats": {
+          "file_size_bytes": 4684,
+          "triangles": 92,
+          "vertices": 50,
+          "min_face_area": 3.476394640244962e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 2,
+          "bbox_min": [
+            -0.395,
+            -0.514,
+            1.441
+          ],
+          "bbox_max": [
+            -0.365,
+            -0.482,
+            1.471
+          ]
+        }
+      },
+      {
+        "name": "chassis_ctrl_btn_green",
+        "filename": "chassis_ctrl_btn_green.stl",
+        "path": "chassis/chassis_ctrl_btn_green.stl",
+        "body": "fengtan_base",
+        "material": "mat_safety_green",
+        "rgba": [
+          0.12,
+          0.68,
+          0.28,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Green illuminated start/reset pushbutton",
+        "stats": {
+          "file_size_bytes": 4884,
+          "triangles": 96,
+          "vertices": 50,
+          "min_face_area": 3.312806143895841e-05,
+          "max_normal_err": 1.1102230246251565e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 1,
+          "bbox_min": [
+            -0.396,
+            -0.503,
+            1.358
+          ],
+          "bbox_max": [
+            -0.364,
+            -0.485,
+            1.39
+          ]
+        }
+      },
+      {
+        "name": "chassis_ctrl_btn_red",
+        "filename": "chassis_ctrl_btn_red.stl",
+        "path": "chassis/chassis_ctrl_btn_red.stl",
+        "body": "fengtan_base",
+        "material": "mat_safety_red",
+        "rgba": [
+          0.86,
+          0.13,
+          0.13,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Red mushroom-head emergency stop button and red power-off button",
+        "stats": {
+          "file_size_bytes": 14484,
+          "triangles": 288,
+          "vertices": 150,
+          "min_face_area": 2.911664419968929e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 3,
+          "bbox_min": [
+            -0.486,
+            -0.517,
+            1.359
+          ],
+          "bbox_max": [
+            -0.438,
+            -0.485,
+            1.48
+          ]
+        }
+      },
+      {
+        "name": "chassis_beacon_base_dark",
+        "filename": "chassis_beacon_base_dark.stl",
+        "path": "chassis/chassis_beacon_base_dark.stl",
+        "body": "fengtan_base",
+        "material": "mat_steel_dark",
+        "rgba": [
+          0.175,
+          0.19,
+          0.21,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Top status beacon dark base, cap, and twin Wi-Fi stub antennas",
+        "stats": {
+          "file_size_bytes": 19284,
+          "triangles": 384,
+          "vertices": 202,
+          "min_face_area": 1.2249893188709393e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 5,
+          "bbox_min": [
+            -0.518,
+            -0.348,
+            1.71
+          ],
+          "bbox_max": [
+            -0.453,
+            0.317,
+            1.778
+          ]
+        }
+      },
+      {
+        "name": "chassis_beacon_green",
+        "filename": "chassis_beacon_green.stl",
+        "path": "chassis/chassis_beacon_green.stl",
+        "body": "fengtan_base",
+        "material": "mat_safety_green",
+        "rgba": [
+          0.12,
+          0.68,
+          0.28,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Beacon green status ring",
+        "stats": {
+          "file_size_bytes": 4884,
+          "triangles": 96,
+          "vertices": 50,
+          "min_face_area": 3.3936719795725026e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 1,
+          "bbox_min": [
+            -0.51,
+            -0.34,
+            1.7325
+          ],
+          "bbox_max": [
+            -0.47,
+            -0.3,
+            1.7455
+          ]
+        }
+      },
+      {
+        "name": "chassis_beacon_yellow",
+        "filename": "chassis_beacon_yellow.stl",
+        "path": "chassis/chassis_beacon_yellow.stl",
+        "body": "fengtan_base",
+        "material": "mat_safety_yellow",
+        "rgba": [
+          0.92,
+          0.7,
+          0.12,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Beacon amber warning ring",
+        "stats": {
+          "file_size_bytes": 4884,
+          "triangles": 96,
+          "vertices": 50,
+          "min_face_area": 3.3936719795725026e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 1,
+          "bbox_min": [
+            -0.51,
+            -0.34,
+            1.7455
+          ],
+          "bbox_max": [
+            -0.47,
+            -0.3,
+            1.7585
+          ]
+        }
+      },
+      {
+        "name": "chassis_beacon_red",
+        "filename": "chassis_beacon_red.stl",
+        "path": "chassis/chassis_beacon_red.stl",
+        "body": "fengtan_base",
+        "material": "mat_safety_red",
+        "rgba": [
+          0.86,
+          0.13,
+          0.13,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Beacon red fault/E-stop ring",
+        "stats": {
+          "file_size_bytes": 4884,
+          "triangles": 96,
+          "vertices": 50,
+          "min_face_area": 3.3936719795725026e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 1,
+          "bbox_min": [
+            -0.51,
+            -0.34,
+            1.7585
+          ],
+          "bbox_max": [
+            -0.47,
+            -0.3,
+            1.7715
+          ]
+        }
+      },
+      {
+        "name": "chassis_comms_dome_white",
+        "filename": "chassis_comms_dome_white.stl",
+        "path": "chassis/chassis_comms_dome_white.stl",
+        "body": "fengtan_base",
+        "material": "mat_tank_white",
+        "rgba": [
+          0.87,
+          0.88,
+          0.89,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Top white wireless/navigation dome module",
+        "stats": {
+          "file_size_bytes": 16084,
+          "triangles": 320,
+          "vertices": 162,
+          "min_face_area": 3.689688144049646e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 1,
+          "bbox_min": [
+            -0.592,
+            0.188,
+            1.702
+          ],
+          "bbox_max": [
+            -0.528,
+            0.252,
+            1.766
+          ]
+        }
+      },
+      {
+        "name": "chassis_sensors_housing_dark",
+        "filename": "chassis_sensors_housing_dark.stl",
+        "path": "chassis/chassis_sensors_housing_dark.stl",
+        "body": "fengtan_base",
+        "material": "mat_steel_dark",
+        "rgba": [
+          0.175,
+          0.19,
+          0.21,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "2D safety LiDAR bays and wall-distance laser rangefinder housings",
+        "stats": {
+          "file_size_bytes": 13284,
+          "triangles": 264,
+          "vertices": 148,
+          "min_face_area": 0.0001677141615266109,
+          "max_normal_err": 1.1102230246251565e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 8,
+          "bbox_min": [
+            -0.69218,
+            -0.532,
+            0.1525
+          ],
+          "bbox_max": [
+            0.69218,
+            0.532,
+            0.392
+          ]
+        }
+      },
+      {
+        "name": "chassis_sensors_lens_glass",
+        "filename": "chassis_sensors_lens_glass.stl",
+        "path": "chassis/chassis_sensors_lens_glass.stl",
+        "body": "fengtan_base",
+        "material": "mat_optical_glass",
+        "rgba": [
+          0.055,
+          0.08,
+          0.115,
+          0.96
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Dark optical scan windows for 2D LiDARs and single-point laser rangefinders",
+        "stats": {
+          "file_size_bytes": 28884,
+          "triangles": 576,
+          "vertices": 304,
+          "min_face_area": 1.9134031811418595e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 8,
+          "bbox_min": [
+            -0.663,
+            -0.538,
+            0.186
+          ],
+          "bbox_max": [
+            0.697,
+            0.538,
+            0.381
+          ]
+        }
+      },
+      {
+        "name": "chassis_tank_60l_white",
+        "filename": "chassis_tank_60l_white.stl",
+        "path": "chassis/chassis_tank_60l_white.stl",
+        "body": "fengtan_base",
+        "material": "mat_tank_white",
+        "rgba": [
+          0.87,
+          0.88,
+          0.89,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Internal 60L cylindrical HDPE paint hopper drum with stiffening ribs",
+        "stats": {
+          "file_size_bytes": 54484,
+          "triangles": 1088,
+          "vertices": 548,
+          "min_face_area": 8.678779916948542e-10,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 2,
+          "bbox_min": [
+            -0.385,
+            -0.05,
+            0.445
+          ],
+          "bbox_max": [
+            0.025,
+            0.36,
+            1.003
+          ]
+        }
+      },
+      {
+        "name": "chassis_pump_body_metal",
+        "filename": "chassis_pump_body_metal.stl",
+        "path": "chassis/chassis_pump_body_metal.stl",
+        "body": "fengtan_base",
+        "material": "mat_stainless_metal",
+        "rgba": [
+          0.76,
+          0.78,
+          0.805,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "22MPa high-pressure airless plunger pump, motor fins, manifold, and pressure gauge",
+        "stats": {
+          "file_size_bytes": 57684,
+          "triangles": 1152,
+          "vertices": 604,
+          "min_face_area": 6.840346816705534e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 14,
+          "bbox_min": [
+            -0.33,
+            -0.3,
+            0.445
+          ],
+          "bbox_max": [
+            0.017,
+            -0.044,
+            0.752
+          ]
+        }
+      },
+      {
+        "name": "chassis_hoses_rubber",
+        "filename": "chassis_hoses_rubber.stl",
+        "path": "chassis/chassis_hoses_rubber.stl",
+        "body": "fengtan_base",
+        "material": "mat_rubber_black",
+        "rgba": [
+          0.105,
+          0.11,
+          0.12,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "High-pressure suction and delivery hoses routing to rear Connector A",
+        "stats": {
+          "file_size_bytes": 60084,
+          "triangles": 1200,
+          "vertices": 604,
+          "min_face_area": 3.0249797822264326e-05,
+          "max_normal_err": 3.3306690738754696e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 2,
+          "bbox_min": [
+            -0.68461,
+            -0.20543,
+            0.49322
+          ],
+          "bbox_max": [
+            -0.04058,
+            0.34891,
+            1.0827
+          ]
+        }
+      },
+      {
+        "name": "swerve_fork_metal",
+        "filename": "swerve_fork_metal.stl",
+        "path": "chassis/swerve_fork_metal.stl",
+        "body": "swerve_steer",
+        "material": "mat_steel_dark",
+        "rgba": [
+          0.175,
+          0.19,
+          0.21,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Inverted U-yoke swerve steering fork clearing Phi250 tire top (+0.030m)",
+        "stats": {
+          "file_size_bytes": 28084,
+          "triangles": 560,
+          "vertices": 298,
+          "min_face_area": 6.507672212219564e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 9,
+          "bbox_min": [
+            -0.082,
+            -0.082,
+            -0.12272
+          ],
+          "bbox_max": [
+            0.082,
+            0.082,
+            0.109
+          ]
+        }
+      },
+      {
+        "name": "swerve_fork_motor_dark",
+        "filename": "swerve_fork_motor_dark.stl",
+        "path": "chassis/swerve_fork_motor_dark.stl",
+        "body": "swerve_steer",
+        "material": "mat_panel_dark",
+        "rgba": [
+          0.13,
+          0.145,
+          0.165,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Steering motor brake housing atop swerve fork",
+        "stats": {
+          "file_size_bytes": 8884,
+          "triangles": 176,
+          "vertices": 92,
+          "min_face_area": 0.0001390575954517692,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 2,
+          "bbox_min": [
+            -0.052,
+            -0.052,
+            0.077
+          ],
+          "bbox_max": [
+            0.075,
+            0.052,
+            0.132
+          ]
+        }
+      },
+      {
+        "name": "swerve_tire_rubber",
+        "filename": "swerve_tire_rubber.stl",
+        "path": "chassis/swerve_tire_rubber.stl",
+        "body": "swerve_wheel",
+        "material": "mat_rubber_black",
+        "rgba": [
+          0.105,
+          0.11,
+          0.12,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Phi250x60mm rubber drive tire with shallow circumferential and diagonal tread grooves",
+        "stats": {
+          "file_size_bytes": 95284,
+          "triangles": 1904,
+          "vertices": 952,
+          "min_face_area": 3.130931280485105e-05,
+          "max_normal_err": 3.3306690738754696e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 1,
+          "bbox_min": [
+            -0.12445,
+            -0.03,
+            -0.125
+          ],
+          "bbox_max": [
+            0.12445,
+            0.03,
+            0.125
+          ]
+        }
+      },
+      {
+        "name": "swerve_rim_metal",
+        "filename": "swerve_rim_metal.stl",
+        "path": "chassis/swerve_rim_metal.stl",
+        "body": "swerve_wheel",
+        "material": "mat_stainless_metal",
+        "rgba": [
+          0.76,
+          0.78,
+          0.805,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Machined aluminum 6-spoke wheel rim, hub drum, and lug bolts",
+        "stats": {
+          "file_size_bytes": 47684,
+          "triangles": 952,
+          "vertices": 518,
+          "min_face_area": 1.3098633311493108e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 22,
+          "bbox_min": [
+            -0.083,
+            -0.034,
+            -0.083
+          ],
+          "bbox_max": [
+            0.083,
+            0.034,
+            0.083
+          ]
+        }
+      }
+    ],
+    "lift": [
+      {
+        "name": "mast_fixed_frame_dark",
+        "filename": "mast_fixed_frame_dark.stl",
+        "path": "lift/mast_fixed_frame_dark.stl",
+        "body": "fengtan_base",
+        "material": "mat_steel_dark",
+        "rgba": [
+          0.175,
+          0.19,
+          0.21,
+          1.0
+        ],
+        "pos": [
+          0.28,
+          0.0,
+          0.22
+        ],
+        "description": "Fixed outer structural steel mast column, rear web, and top tie collar",
+        "stats": {
+          "file_size_bytes": 11884,
+          "triangles": 236,
+          "vertices": 136,
+          "min_face_area": 4.370014979533001e-05,
+          "max_normal_err": 1.1102230246251565e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 10,
+          "bbox_min": [
+            -0.125,
+            -0.21,
+            0.0
+          ],
+          "bbox_max": [
+            0.095,
+            0.21,
+            1.5
+          ]
+        }
+      },
+      {
+        "name": "mast_fixed_gussets_teal",
+        "filename": "mast_fixed_gussets_teal.stl",
+        "path": "lift/mast_fixed_gussets_teal.stl",
+        "body": "fengtan_base",
+        "material": "mat_fengtan_teal",
+        "rgba": [
+          0.157,
+          0.588,
+          0.596,
+          1.0
+        ],
+        "pos": [
+          0.28,
+          0.0,
+          0.22
+        ],
+        "description": "Perforated Fengtan teal side stiffening gusset plates on fixed mast",
+        "stats": {
+          "file_size_bytes": 87284,
+          "triangles": 1744,
+          "vertices": 856,
+          "min_face_area": 6.562249043423664e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 4,
+          "bbox_min": [
+            -0.095,
+            -0.209,
+            0.225
+          ],
+          "bbox_max": [
+            0.083,
+            0.209,
+            1.465
+          ]
+        }
+      },
+      {
+        "name": "mast_fixed_rails_metal",
+        "filename": "mast_fixed_rails_metal.stl",
+        "path": "lift/mast_fixed_rails_metal.stl",
+        "body": "fengtan_base",
+        "material": "mat_stainless_metal",
+        "rgba": [
+          0.76,
+          0.78,
+          0.805,
+          1.0
+        ],
+        "pos": [
+          0.28,
+          0.0,
+          0.22
+        ],
+        "description": "Twin stainless linear guide rails, carriage blocks, and central ballscrew",
+        "stats": {
+          "file_size_bytes": 8084,
+          "triangles": 160,
+          "vertices": 98,
+          "min_face_area": 3.750296568179323e-05,
+          "max_normal_err": 1.1102230246251565e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 9,
+          "bbox_min": [
+            -0.062,
+            -0.16,
+            0.02
+          ],
+          "bbox_max": [
+            0.065,
+            0.16,
+            1.4675
+          ]
+        }
+      },
+      {
+        "name": "mast_fixed_dragchain_dark",
+        "filename": "mast_fixed_dragchain_dark.stl",
+        "path": "lift/mast_fixed_dragchain_dark.stl",
+        "body": "fengtan_base",
+        "material": "mat_rubber_black",
+        "rgba": [
+          0.105,
+          0.11,
+          0.12,
+          1.0
+        ],
+        "pos": [
+          0.28,
+          0.0,
+          0.22
+        ],
+        "description": "Dual vertical articulated cable drag chains (tank tracks) flanking fixed mast",
+        "stats": {
+          "file_size_bytes": 121284,
+          "triangles": 2424,
+          "vertices": 1616,
+          "min_face_area": 9.119987708627875e-05,
+          "max_normal_err": 1.1102230246251565e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 202,
+          "bbox_min": [
+            -0.04588,
+            -0.27,
+            0.235
+          ],
+          "bbox_max": [
+            0.013,
+            0.27,
+            1.45
+          ]
+        }
+      },
+      {
+        "name": "mast_s1_frame_dark",
+        "filename": "mast_s1_frame_dark.stl",
+        "path": "lift/mast_s1_frame_dark.stl",
+        "body": "mast_stage1_link",
+        "material": "mat_steel_dark",
+        "rgba": [
+          0.175,
+          0.19,
+          0.21,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Stage 1 telescoping steel column with overlapping lower guide tail (z in [-0.140, 1.500])",
+        "stats": {
+          "file_size_bytes": 11884,
+          "triangles": 236,
+          "vertices": 136,
+          "min_face_area": 4.370019167490946e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 10,
+          "bbox_min": [
+            -0.1,
+            -0.155,
+            -0.14
+          ],
+          "bbox_max": [
+            0.068,
+            0.155,
+            1.5
+          ]
+        }
+      },
+      {
+        "name": "mast_s1_rails_metal",
+        "filename": "mast_s1_rails_metal.stl",
+        "path": "lift/mast_s1_rails_metal.stl",
+        "body": "mast_stage1_link",
+        "material": "mat_stainless_metal",
+        "rgba": [
+          0.76,
+          0.78,
+          0.805,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Stage 1 linear guide rails and secondary ballscrew shaft",
+        "stats": {
+          "file_size_bytes": 4084,
+          "triangles": 80,
+          "vertices": 46,
+          "min_face_area": 3.123961627569342e-05,
+          "max_normal_err": 1.1102230246251565e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 3,
+          "bbox_min": [
+            -0.046,
+            -0.113,
+            -0.1
+          ],
+          "bbox_max": [
+            0.047,
+            0.113,
+            1.46
+          ]
+        }
+      },
+      {
+        "name": "mast_s2_frame_dark",
+        "filename": "mast_s2_frame_dark.stl",
+        "path": "lift/mast_s2_frame_dark.stl",
+        "body": "mast_stage2_link",
+        "material": "mat_steel_dark",
+        "rgba": [
+          0.175,
+          0.19,
+          0.21,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Stage 2 telescoping column (z in [-0.170, 1.485]) and inverted arm cantilever structure",
+        "stats": {
+          "file_size_bytes": 7284,
+          "triangles": 144,
+          "vertices": 92,
+          "min_face_area": 0.0003783341291545561,
+          "max_normal_err": 1.1102230246251565e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 10,
+          "bbox_min": [
+            -0.069,
+            -0.112,
+            -0.17
+          ],
+          "bbox_max": [
+            0.338,
+            0.112,
+            1.485
+          ]
+        }
+      },
+      {
+        "name": "mast_s2_bracket_teal",
+        "filename": "mast_s2_bracket_teal.stl",
+        "path": "lift/mast_s2_bracket_teal.stl",
+        "body": "mast_stage2_link",
+        "material": "mat_fengtan_teal",
+        "rgba": [
+          0.157,
+          0.588,
+          0.596,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Fengtan teal cantilever fairing cap (top face strictly z=1.500m / world 1.780m at lift=0)",
+        "stats": {
+          "file_size_bytes": 10884,
+          "triangles": 216,
+          "vertices": 114,
+          "min_face_area": 7.140315628659562e-06,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 3,
+          "bbox_min": [
+            -0.0695,
+            -0.13,
+            1.283
+          ],
+          "bbox_max": [
+            0.3455,
+            0.13,
+            1.5
+          ]
+        }
+      },
+      {
+        "name": "mast_s2_flange_metal",
+        "filename": "mast_s2_flange_metal.stl",
+        "path": "lift/mast_s2_flange_metal.stl",
+        "body": "mast_stage2_link",
+        "material": "mat_stainless_metal",
+        "rgba": [
+          0.76,
+          0.78,
+          0.805,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Inverted 6-axis arm mounting flange centered at (0.240, 0.0, 1.240) bottom face flush",
+        "stats": {
+          "file_size_bytes": 20884,
+          "triangles": 416,
+          "vertices": 223,
+          "min_face_area": 2.1217614106949778e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 8,
+          "bbox_min": [
+            0.145,
+            -0.095,
+            1.24
+          ],
+          "bbox_max": [
+            0.335,
+            0.095,
+            1.268
+          ]
+        }
+      },
+      {
+        "name": "bellows_s1_p1",
+        "filename": "bellows_s1_p1.stl",
+        "path": "lift/bellows_s1_p1.stl",
+        "body": "bellows_s1_p1",
+        "material": "mat_bellows_black",
+        "rgba": [
+          0.115,
+          0.12,
+          0.13,
+          1.0
+        ],
+        "pos": [
+          0.28,
+          0.0,
+          0.24
+        ],
+        "description": "Stage 1 accordion bellows segment 1/4 (ratio 0.25, H=0.460m)",
+        "stats": {
+          "file_size_bytes": 84084,
+          "triangles": 1680,
+          "vertices": 840,
+          "min_face_area": 1.3406657014769507e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 1,
+          "bbox_min": [
+            -0.144,
+            -0.22,
+            1.0
+          ],
+          "bbox_max": [
+            0.104,
+            0.22,
+            1.46
+          ]
+        }
+      },
+      {
+        "name": "bellows_s1_p2",
+        "filename": "bellows_s1_p2.stl",
+        "path": "lift/bellows_s1_p2.stl",
+        "body": "bellows_s1_p2",
+        "material": "mat_bellows_black",
+        "rgba": [
+          0.115,
+          0.12,
+          0.13,
+          1.0
+        ],
+        "pos": [
+          0.28,
+          0.0,
+          0.24
+        ],
+        "description": "Stage 1 accordion bellows segment 2/4 (ratio 0.50, H=0.460m)",
+        "stats": {
+          "file_size_bytes": 84084,
+          "triangles": 1680,
+          "vertices": 840,
+          "min_face_area": 1.3406581784863869e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 1,
+          "bbox_min": [
+            -0.141,
+            -0.217,
+            1.0
+          ],
+          "bbox_max": [
+            0.101,
+            0.217,
+            1.46
+          ]
+        }
+      },
+      {
+        "name": "bellows_s1_p3",
+        "filename": "bellows_s1_p3.stl",
+        "path": "lift/bellows_s1_p3.stl",
+        "body": "bellows_s1_p3",
+        "material": "mat_bellows_black",
+        "rgba": [
+          0.115,
+          0.12,
+          0.13,
+          1.0
+        ],
+        "pos": [
+          0.28,
+          0.0,
+          0.24
+        ],
+        "description": "Stage 1 accordion bellows segment 3/4 (ratio 0.75, H=0.460m)",
+        "stats": {
+          "file_size_bytes": 84084,
+          "triangles": 1680,
+          "vertices": 840,
+          "min_face_area": 1.3406566495122174e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 1,
+          "bbox_min": [
+            -0.138,
+            -0.214,
+            1.0
+          ],
+          "bbox_max": [
+            0.098,
+            0.214,
+            1.46
+          ]
+        }
+      },
+      {
+        "name": "bellows_s1_p4",
+        "filename": "bellows_s1_p4.stl",
+        "path": "lift/bellows_s1_p4.stl",
+        "body": "bellows_s1_p4",
+        "material": "mat_bellows_black",
+        "rgba": [
+          0.115,
+          0.12,
+          0.13,
+          1.0
+        ],
+        "pos": [
+          0.28,
+          0.0,
+          0.24
+        ],
+        "description": "Stage 1 accordion bellows segment 4/4 (ratio 1.00, H=0.460m)",
+        "stats": {
+          "file_size_bytes": 84084,
+          "triangles": 1680,
+          "vertices": 840,
+          "min_face_area": 1.340662746535104e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 1,
+          "bbox_min": [
+            -0.135,
+            -0.211,
+            1.0
+          ],
+          "bbox_max": [
+            0.095,
+            0.211,
+            1.46
+          ]
+        }
+      },
+      {
+        "name": "bellows_s2_p1",
+        "filename": "bellows_s2_p1.stl",
+        "path": "lift/bellows_s2_p1.stl",
+        "body": "bellows_s2_p1",
+        "material": "mat_bellows_black",
+        "rgba": [
+          0.115,
+          0.12,
+          0.13,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.04
+        ],
+        "description": "Stage 2 accordion bellows segment 1/4 (ratio 0.25, H=0.460m)",
+        "stats": {
+          "file_size_bytes": 84084,
+          "triangles": 1680,
+          "vertices": 840,
+          "min_face_area": 1.0662892617585573e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 1,
+          "bbox_min": [
+            -0.115,
+            -0.187,
+            1.0
+          ],
+          "bbox_max": [
+            0.075,
+            0.187,
+            1.46
+          ]
+        }
+      },
+      {
+        "name": "bellows_s2_p2",
+        "filename": "bellows_s2_p2.stl",
+        "path": "lift/bellows_s2_p2.stl",
+        "body": "bellows_s2_p2",
+        "material": "mat_bellows_black",
+        "rgba": [
+          0.115,
+          0.12,
+          0.13,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.04
+        ],
+        "description": "Stage 2 accordion bellows segment 2/4 (ratio 0.50, H=0.460m)",
+        "stats": {
+          "file_size_bytes": 84084,
+          "triangles": 1680,
+          "vertices": 840,
+          "min_face_area": 1.0662831030378017e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 1,
+          "bbox_min": [
+            -0.112,
+            -0.184,
+            1.0
+          ],
+          "bbox_max": [
+            0.072,
+            0.184,
+            1.46
+          ]
+        }
+      },
+      {
+        "name": "bellows_s2_p3",
+        "filename": "bellows_s2_p3.stl",
+        "path": "lift/bellows_s2_p3.stl",
+        "body": "bellows_s2_p3",
+        "material": "mat_bellows_black",
+        "rgba": [
+          0.115,
+          0.12,
+          0.13,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.04
+        ],
+        "description": "Stage 2 accordion bellows segment 3/4 (ratio 0.75, H=0.460m)",
+        "stats": {
+          "file_size_bytes": 84084,
+          "triangles": 1680,
+          "vertices": 840,
+          "min_face_area": 1.0662803224870121e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 1,
+          "bbox_min": [
+            -0.109,
+            -0.181,
+            1.0
+          ],
+          "bbox_max": [
+            0.069,
+            0.181,
+            1.46
+          ]
+        }
+      },
+      {
+        "name": "bellows_s2_p4",
+        "filename": "bellows_s2_p4.stl",
+        "path": "lift/bellows_s2_p4.stl",
+        "body": "bellows_s2_p4",
+        "material": "mat_bellows_black",
+        "rgba": [
+          0.115,
+          0.12,
+          0.13,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.04
+        ],
+        "description": "Stage 2 accordion bellows segment 4/4 (ratio 1.00, H=0.460m)",
+        "stats": {
+          "file_size_bytes": 84084,
+          "triangles": 1680,
+          "vertices": 840,
+          "min_face_area": 1.0662868647592916e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 1,
+          "bbox_min": [
+            -0.106,
+            -0.178,
+            1.0
+          ],
+          "bbox_max": [
+            0.066,
+            0.178,
+            1.46
+          ]
+        }
+      }
+    ],
+    "station": [
+      {
+        "name": "station_frame_teal",
+        "filename": "station_frame_teal.stl",
+        "path": "station/station_frame_teal.stl",
+        "body": "paint_station",
+        "material": "mat_fengtan_teal",
+        "rgba": [
+          0.157,
+          0.588,
+          0.596,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "160L paint delivery cart tubular steel frame and U-shaped push handle",
+        "stats": {
+          "file_size_bytes": 70684,
+          "triangles": 1412,
+          "vertices": 744,
+          "min_face_area": 1.5823106473522338e-06,
+          "max_normal_err": 3.3306690738754696e-16,
+          "watertight": false,
+          "all_components_watertight": true,
+          "component_count": 23,
+          "bbox_min": [
+            -0.53,
+            -0.3119,
+            0.158
+          ],
+          "bbox_max": [
+            0.67066,
+            0.3119,
+            0.82312
+          ]
+        }
+      },
+      {
+        "name": "station_tank_160l_white",
+        "filename": "station_tank_160l_white.stl",
+        "path": "station/station_tank_160l_white.stl",
+        "body": "paint_station",
+        "material": "mat_tank_white",
+        "rgba": [
+          0.87,
+          0.88,
+          0.89,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "160L vertical cylindrical paint drum with flanged domed lid and hatch",
+        "stats": {
+          "file_size_bytes": 40884,
+          "triangles": 816,
+          "vertices": 412,
+          "min_face_area": 7.111182018129485e-10,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 2,
+          "bbox_min": [
+            -0.51,
+            -0.295,
+            0.212
+          ],
+          "bbox_max": [
+            0.08,
+            0.295,
+            0.894
+          ]
+        }
+      },
+      {
+        "name": "station_tank_hoops_metal",
+        "filename": "station_tank_hoops_metal.stl",
+        "path": "station/station_tank_hoops_metal.stl",
+        "body": "paint_station",
+        "material": "mat_stainless_metal",
+        "rgba": [
+          0.76,
+          0.78,
+          0.805,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Stainless reinforcing hoops, lid handle, latches, drain fitting, and reel rollers",
+        "stats": {
+          "file_size_bytes": 68084,
+          "triangles": 1360,
+          "vertices": 692,
+          "min_face_area": 1.880908320694985e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 9,
+          "bbox_min": [
+            -0.506,
+            -0.291,
+            0.25
+          ],
+          "bbox_max": [
+            0.54,
+            0.291,
+            0.93421
+          ]
+        }
+      },
+      {
+        "name": "station_wheels_rear_yellow",
+        "filename": "station_wheels_rear_yellow.stl",
+        "path": "station/station_wheels_rear_yellow.stl",
+        "body": "paint_station",
+        "material": "mat_safety_yellow",
+        "rgba": [
+          0.92,
+          0.7,
+          0.12,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Large yellow spoked rear cart wheel cores (manual p.15 style)",
+        "stats": {
+          "file_size_bytes": 45684,
+          "triangles": 912,
+          "vertices": 484,
+          "min_face_area": 0.00016771423094708027,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 16,
+          "bbox_min": [
+            -0.522,
+            -0.364,
+            0.018
+          ],
+          "bbox_max": [
+            -0.258,
+            0.364,
+            0.282
+          ]
+        }
+      },
+      {
+        "name": "station_casters_metal",
+        "filename": "station_casters_metal.stl",
+        "path": "station/station_casters_metal.stl",
+        "body": "paint_station",
+        "material": "mat_stainless_metal",
+        "rgba": [
+          0.76,
+          0.78,
+          0.805,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Front swivel caster forks, wheel hubs, and rear wheel axle hardware",
+        "stats": {
+          "file_size_bytes": 29284,
+          "triangles": 584,
+          "vertices": 320,
+          "min_face_area": 4.305169157392541e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 14,
+          "bbox_min": [
+            -0.41,
+            -0.379,
+            0.022
+          ],
+          "bbox_max": [
+            0.488,
+            0.379,
+            0.16732
+          ]
+        }
+      },
+      {
+        "name": "station_casters_rubber",
+        "filename": "station_casters_rubber.stl",
+        "path": "station/station_casters_rubber.stl",
+        "body": "paint_station",
+        "material": "mat_rubber_black",
+        "rgba": [
+          0.105,
+          0.11,
+          0.12,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Rear wheel tires (r=0.150) and front caster tires (r=0.070), grounded strictly at Z=0.000",
+        "stats": {
+          "file_size_bytes": 57684,
+          "triangles": 1152,
+          "vertices": 576,
+          "min_face_area": 0.00010768956242879213,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 4,
+          "bbox_min": [
+            -0.54,
+            -0.366,
+            0.0
+          ],
+          "bbox_max": [
+            0.51,
+            0.366,
+            0.3
+          ]
+        }
+      },
+      {
+        "name": "station_pump_metal",
+        "filename": "station_pump_metal.stl",
+        "path": "station/station_pump_metal.stl",
+        "body": "paint_station",
+        "material": "mat_stainless_metal",
+        "rgba": [
+          0.76,
+          0.78,
+          0.805,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "160L station high-pressure transfer plunger pump, motor fins, regulator, and gauge",
+        "stats": {
+          "file_size_bytes": 55684,
+          "triangles": 1112,
+          "vertices": 584,
+          "min_face_area": 6.199440332643746e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 14,
+          "bbox_min": [
+            0.016,
+            -0.245,
+            0.75
+          ],
+          "bbox_max": [
+            0.322,
+            -0.001,
+            1.01
+          ]
+        }
+      },
+      {
+        "name": "station_reel_dark",
+        "filename": "station_reel_dark.stl",
+        "path": "station/station_reel_dark.stl",
+        "body": "paint_station",
+        "material": "mat_steel_dark",
+        "rgba": [
+          0.175,
+          0.19,
+          0.21,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Hose reel steel drum cheeks, stand, crank handle, and electrical control box",
+        "stats": {
+          "file_size_bytes": 27884,
+          "triangles": 556,
+          "vertices": 296,
+          "min_face_area": 3.7502927019872345e-05,
+          "max_normal_err": 1.1102230246251565e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 9,
+          "bbox_min": [
+            0.085,
+            -0.124,
+            0.212
+          ],
+          "bbox_max": [
+            0.515,
+            0.295,
+            0.655
+          ]
+        }
+      },
+      {
+        "name": "station_reel_hose_rubber",
+        "filename": "station_reel_hose_rubber.stl",
+        "path": "station/station_reel_hose_rubber.stl",
+        "body": "paint_station",
+        "material": "mat_rubber_black",
+        "rgba": [
+          0.105,
+          0.11,
+          0.12,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Coiled high-pressure hose turns on reel and suction feed hose from 160L drum",
+        "stats": {
+          "file_size_bytes": 414084,
+          "triangles": 8280,
+          "vertices": 4142,
+          "min_face_area": 1.7469780857688607e-06,
+          "max_normal_err": 3.3306690738754696e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 16,
+          "bbox_min": [
+            -0.14525,
+            -0.15602,
+            0.25
+          ],
+          "bbox_max": [
+            0.49,
+            0.072,
+            1.05099
+          ]
+        }
+      },
+      {
+        "name": "station_accent_blue",
+        "filename": "station_accent_blue.stl",
+        "path": "station/station_accent_blue.stl",
+        "body": "paint_station",
+        "material": "mat_industrial_blue",
+        "rgba": [
+          0.12,
+          0.36,
+          0.78,
+          1.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "Industrial blue power socket cap and pump intake elbow accent",
+        "stats": {
+          "file_size_bytes": 7284,
+          "triangles": 144,
+          "vertices": 76,
+          "min_face_area": 9.26090870096985e-05,
+          "max_normal_err": 2.220446049250313e-16,
+          "watertight": true,
+          "all_components_watertight": true,
+          "component_count": 2,
+          "bbox_min": [
+            0.128,
+            -0.221,
+            0.333
+          ],
+          "bbox_max": [
+            0.257,
+            0.336,
+            1.022
+          ]
+        }
+      }
+    ]
+  }
+}

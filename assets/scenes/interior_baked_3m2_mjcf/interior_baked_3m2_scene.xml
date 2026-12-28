@@ -1,0 +1,51 @@
+<mujoco model="interior_baked_3m2_scene">
+  <asset>
+    <mesh name="scene_boli" file="meshes/boli.obj" inertia="shell" />
+    <material name="mat_scene_boli" rgba="0.16 0.22 0.26 0.30" specular="0.80" shininess="0.85" reflectance="0.18" />
+    <mesh name="scene_buhognbeilangan" file="meshes/buhognbeilangan.obj" inertia="shell" />
+    <material name="mat_scene_buhognbeilangan" rgba="0.22 0.24 0.27 1.0" specular="0.42" shininess="0.42" />
+    <mesh name="scene_buhongbei01" file="meshes/buhongbei01.obj" inertia="shell" />
+    <material name="mat_scene_buhongbei01" rgba="0.86 0.86 0.85 1.0" specular="0.15" shininess="0.20" />
+    <mesh name="scene_hbdimian" file="meshes/hbdimian.obj" inertia="shell" />
+    <texture name="tex_hbdimian" type="2d" file="../interior_baked_mjcf/textures/hbdimian_CompleteMap.png" />
+    <material name="mat_scene_hbdimian" texture="tex_hbdimian" emission="0.48" specular="0.18" shininess="0.35" reflectance="0.06" />
+    <mesh name="scene_hognbei000" file="meshes/hognbei000.obj" inertia="shell" />
+    <texture name="tex_hognbei000" type="2d" file="../interior_baked_mjcf/textures/hognbei000_CompleteMap.png" />
+    <material name="mat_scene_hognbei000" texture="tex_hognbei000" emission="0.58" specular="0.06" shininess="0.12" reflectance="0.0" />
+    <mesh name="scene_hognbei001" file="meshes/hognbei001.obj" inertia="shell" />
+    <texture name="tex_hognbei001" type="2d" file="../interior_baked_mjcf/textures/hognbei001_CompleteMap.png" />
+    <material name="mat_scene_hognbei001" texture="tex_hognbei001" emission="0.58" specular="0.06" shininess="0.12" reflectance="0.0" />
+    <mesh name="scene_hognbei002" file="meshes/hognbei002.obj" inertia="shell" />
+    <texture name="tex_hognbei002" type="2d" file="../interior_baked_mjcf/textures/hognbei002_CompleteMap.png" />
+    <material name="mat_scene_hognbei002" texture="tex_hognbei002" emission="0.58" specular="0.06" shininess="0.12" reflectance="0.0" />
+    <mesh name="scene_hognbei003" file="meshes/hognbei003.obj" inertia="shell" />
+    <texture name="tex_hognbei003" type="2d" file="../interior_baked_mjcf/textures/hognbei003_CompleteMap.png" />
+    <material name="mat_scene_hognbei003" texture="tex_hognbei003" emission="0.58" specular="0.06" shininess="0.12" reflectance="0.0" />
+    <mesh name="scene_hognbei004" file="meshes/hognbei004.obj" inertia="shell" />
+    <texture name="tex_hognbei004" type="2d" file="../interior_baked_mjcf/textures/hognbei004_CompleteMap.png" />
+    <material name="mat_scene_hognbei004" texture="tex_hognbei004" emission="0.58" specular="0.06" shininess="0.12" reflectance="0.0" />
+    <mesh name="scene_hognbei005" file="meshes/hognbei005.obj" inertia="shell" />
+    <texture name="tex_hognbei005" type="2d" file="../interior_baked_mjcf/textures/hognbei005_CompleteMap.png" />
+    <material name="mat_scene_hognbei005" texture="tex_hognbei005" emission="0.58" specular="0.06" shininess="0.12" reflectance="0.0" />
+    <mesh name="scene_hognbei006" file="meshes/hognbei006.obj" inertia="shell" />
+    <texture name="tex_hognbei006" type="2d" file="../interior_baked_mjcf/textures/hognbei006_CompleteMap.png" />
+    <material name="mat_scene_hognbei006" texture="tex_hognbei006" emission="0.58" specular="0.06" shininess="0.12" reflectance="0.0" />
+    <mesh name="scene_lhj" file="meshes/lhj.obj" inertia="shell" />
+    <material name="mat_scene_lhj" rgba="0.72 0.75 0.78 1.0" specular="0.65" shininess="0.60" reflectance="0.12" />
+  </asset>
+  <worldbody>
+    <geom name="scene_floor_col" type="plane" pos="10 8 0" size="80 50 0.1" group="3" contype="1" conaffinity="1" />
+    <geom name="vis_scene_buhognbeilangan" type="mesh" mesh="scene_buhognbeilangan" material="mat_scene_buhognbeilangan" group="2" contype="0" conaffinity="0" />
+    <geom name="vis_scene_buhongbei01" type="mesh" mesh="scene_buhongbei01" material="mat_scene_buhongbei01" group="2" contype="0" conaffinity="0" />
+    <geom name="vis_scene_hbdimian" type="mesh" mesh="scene_hbdimian" material="mat_scene_hbdimian" group="2" contype="0" conaffinity="0" />
+    <geom name="vis_scene_hognbei000" type="mesh" mesh="scene_hognbei000" material="mat_scene_hognbei000" group="2" contype="0" conaffinity="0" />
+    <geom name="vis_scene_hognbei001" type="mesh" mesh="scene_hognbei001" material="mat_scene_hognbei001" group="2" contype="0" conaffinity="0" />
+    <geom name="vis_scene_hognbei002" type="mesh" mesh="scene_hognbei002" material="mat_scene_hognbei002" group="2" contype="0" conaffinity="0" />
+    <geom name="vis_scene_hognbei003" type="mesh" mesh="scene_hognbei003" material="mat_scene_hognbei003" group="2" contype="0" conaffinity="0" />
+    <geom name="vis_scene_hognbei004" type="mesh" mesh="scene_hognbei004" material="mat_scene_hognbei004" group="2" contype="0" conaffinity="0" />
+    <geom name="vis_scene_hognbei005" type="mesh" mesh="scene_hognbei005" material="mat_scene_hognbei005" group="2" contype="0" conaffinity="0" />
+    <geom name="vis_scene_hognbei006" type="mesh" mesh="scene_hognbei006" material="mat_scene_hognbei006" group="2" contype="0" conaffinity="0" />
+    <geom name="vis_scene_lhj" type="mesh" mesh="scene_lhj" material="mat_scene_lhj" group="2" contype="0" conaffinity="0" />
+    <geom name="vis_scene_boli" type="mesh" mesh="scene_boli" material="mat_scene_boli" group="2" contype="0" conaffinity="0" />
+  </worldbody>
+</mujoco>

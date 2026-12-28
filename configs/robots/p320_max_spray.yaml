@@ -1,0 +1,66 @@
+# Plugin robot profile for the original P320_Max.usd (3.2m spray painting robot)
+# Monday's additional Data Dept robots (sander, spray+putty) plug in via matching YAML profiles.
+robot_id: p320_max_spray
+robot_type: spray_painting_robot
+robot_name: "喷涂机器人"
+process_mode: vertical_spray
+model_xml: assets/robots/P320_Max_mjcf/p320_max.xml
+scene_xml: assets/scenes/interior_baked_3m2_mjcf/interior_baked_3m2_scene.xml
+wall_catalog: configs/wall_stations_3m2.json
+
+task_description: "Spray a wall in vertical up-and-down passes from floor to ceiling, advancing laterally across bays with automatic lifting and repositioning."
+
+# Kinematics & safe workspace (verified +133mm to +685mm self-collision clearance!)
+standoff_range: [1.40, 1.44]
+tcp_wall_offset: 0.25
+bay_width: 0.78
+bay_step_range: [0.68, 0.74]
+bays_per_episode: [2, 4]
+full_wall_mode: true
+full_wall_max_width_m: 5.5
+cols_per_bay: [5, 6]
+lift_bounds: [0.00, 0.90]
+wall_height: 3.148
+wheel_radius: 0.089
+
+# Realistic heavy-industrial cadence (m/s)
+sweep_speed_range: [0.10, 0.22]
+step_time_range: [0.95, 1.65]
+
+# Safety gate thresholds (checked per-frame BEFORE rendering starts)
+safety:
+  min_self_clearance_m: 0.015
+  min_wall_clearance_m: 0.120
+  min_side_wall_clearance_m: 0.040
+  min_arm_floor_z_m: 0.040
+  min_wheel_floor_z_m: -0.005
+  max_ceiling_z_m: 3.160
+  max_ik_pos_err_mm: 3.0
+  max_ik_rot_err_deg: 2.5
+  max_joint_step_deg: 12.0
+  max_retries: 5
+
+# 3 independent 1280x720 @ 30fps RGB video streams (NO depth maps; Left + Right + Top)
+fps: 30
+video_width: 1280
+video_height: 720
+video_chunk_mb: 200
+data_chunk_mb: 100
+cameras:
+  - LeftCamera
+  - RightCamera
+  - TopCamera
+
+# Exact 11D state/action schema matching datasetTest1.zip
+state_names:
+  - base_x_m
+  - base_y_m
+  - base_z_m
+  - lift_m
+  - ArmBaseSwivel_offset_rad
+  - ShoulderLink_offset_rad
+  - UpperArmLink_offset_rad
+  - ElbowAndForearmLink_offset_rad
+  - WristLink_offset_rad
+  - SprayGunAssembly_offset_rad
+  - spray_active

@@ -1,0 +1,243 @@
+<mujoco model="fengtan_p320_spray_body">
+  <!-- Body hierarchy only: no <compiler> or <mesh> declarations here. -->
+  <body name="fengtan_base" pos="0 0 0">
+      <freejoint name="floating_base_joint"/>
+      <inertial pos="-0.06 0.0 0.36" mass="745.950" diaginertia="118.0 165.0 185.0"/>
+
+      <!-- Chassis visual meshes -->
+      <geom name="vis_chassis_frame_steel" class="visual" type="mesh" mesh="chassis_frame_steel" material="mat_steel_dark"/>
+      <geom name="vis_chassis_shell_teal" class="visual" type="mesh" mesh="chassis_shell_teal" material="mat_fengtan_teal"/>
+      <geom name="vis_chassis_trim_dark_teal" class="visual" type="mesh" mesh="chassis_trim_dark_teal" material="mat_fengtan_dark_teal"/>
+      <geom name="vis_chassis_louver_accent_metal" class="visual" type="mesh" mesh="chassis_louver_accent_metal" material="mat_stainless_metal"/>
+      <geom name="vis_chassis_bumper_rubber" class="visual" type="mesh" mesh="chassis_bumper_rubber" material="mat_rubber_black"/>
+      <geom name="vis_chassis_rear_doors_teal" class="visual" type="mesh" mesh="chassis_rear_doors_teal" material="mat_fengtan_teal"/>
+      <geom name="vis_chassis_door_hardware_metal" class="visual" type="mesh" mesh="chassis_door_hardware_metal" material="mat_stainless_metal"/>
+      <geom name="vis_chassis_control_panel_dark" class="visual" type="mesh" mesh="chassis_control_panel_dark" material="mat_panel_dark"/>
+      <geom name="vis_chassis_ctrl_key_metal" class="visual" type="mesh" mesh="chassis_ctrl_key_metal" material="mat_stainless_metal"/>
+      <geom name="vis_chassis_ctrl_btn_green" class="visual" type="mesh" mesh="chassis_ctrl_btn_green" material="mat_safety_green"/>
+      <geom name="vis_chassis_ctrl_btn_red" class="visual" type="mesh" mesh="chassis_ctrl_btn_red" material="mat_safety_red"/>
+      <geom name="vis_chassis_beacon_base_dark" class="visual" type="mesh" mesh="chassis_beacon_base_dark" material="mat_steel_dark"/>
+      <geom name="vis_chassis_beacon_green" class="visual" type="mesh" mesh="chassis_beacon_green" material="mat_safety_green"/>
+      <geom name="vis_chassis_beacon_yellow" class="visual" type="mesh" mesh="chassis_beacon_yellow" material="mat_safety_yellow"/>
+      <geom name="vis_chassis_beacon_red" class="visual" type="mesh" mesh="chassis_beacon_red" material="mat_safety_red"/>
+      <geom name="vis_chassis_comms_dome_white" class="visual" type="mesh" mesh="chassis_comms_dome_white" material="mat_tank_white"/>
+      <geom name="vis_chassis_sensors_housing_dark" class="visual" type="mesh" mesh="chassis_sensors_housing_dark" material="mat_steel_dark"/>
+      <geom name="vis_chassis_sensors_lens_glass" class="visual" type="mesh" mesh="chassis_sensors_lens_glass" material="mat_optical_glass"/>
+      <geom name="vis_chassis_tank_60l_white" class="visual" type="mesh" mesh="chassis_tank_60l_white" material="mat_tank_white"/>
+      <geom name="vis_chassis_pump_body_metal" class="visual" type="mesh" mesh="chassis_pump_body_metal" material="mat_stainless_metal"/>
+      <geom name="vis_chassis_hoses_rubber" class="visual" type="mesh" mesh="chassis_hoses_rubber" material="mat_rubber_black"/>
+
+      <!-- Fixed outer mast visual meshes -->
+      <geom name="vis_mast_fixed_frame_dark" class="visual" type="mesh" mesh="mast_fixed_frame_dark" pos="0.28 0 0.22" material="mat_steel_dark"/>
+      <geom name="vis_mast_fixed_gussets_teal" class="visual" type="mesh" mesh="mast_fixed_gussets_teal" pos="0.28 0 0.22" material="mat_fengtan_teal"/>
+      <geom name="vis_mast_fixed_rails_metal" class="visual" type="mesh" mesh="mast_fixed_rails_metal" pos="0.28 0 0.22" material="mat_stainless_metal"/>
+      <geom name="vis_mast_fixed_dragchain_dark" class="visual" type="mesh" mesh="mast_fixed_dragchain_dark" pos="0.28 0 0.22" material="mat_rubber_black"/>
+
+      <!-- Simplified chassis & fixed mast collision boxes (wheel wells & front arm bay clear) -->
+      <geom name="col_chassis_lower" class="collision" type="box" pos="-0.14 0 0.28" size="0.52 0.28 0.14" rgba="0.2 0.7 0.7 0.25"/>
+      <geom name="col_chassis_mid" class="collision" type="box" pos="0 0 0.36" size="0.33 0.52 0.20" rgba="0.2 0.7 0.7 0.25"/>
+      <geom name="col_chassis_cabinet" class="collision" type="box" pos="-0.28 0.0 1.08" size="0.39 0.49 0.60" rgba="0.2 0.7 0.7 0.25"/>
+      <geom name="col_mast_fixed" class="collision" type="box" pos="0.265 0.0 0.97" size="0.105 0.20 0.74" rgba="0.3 0.3 0.3 0.25"/>
+
+      <!-- Four independent swerve drive modules (fl, fr, rl, rr) -->
+      <body name="swerve_steer_fl" pos="0.48 0.38 0.22">
+        <inertial pos="0 0 -0.02" mass="6.500" diaginertia="0.06 0.06 0.04"/>
+        <joint name="steer_fl_joint" type="hinge" axis="0 0 1" range="-3.14159 3.14159" damping="8" armature="0.08"/>
+        <geom name="vis_swerve_fork_metal_fl" class="visual" type="mesh" mesh="swerve_fork_metal" material="mat_steel_dark"/>
+        <geom name="vis_swerve_fork_motor_dark_fl" class="visual" type="mesh" mesh="swerve_fork_motor_dark" material="mat_panel_dark"/>
+        <body name="swerve_wheel_fl" pos="0 0 -0.095">
+          <inertial pos="0 0 0" mass="5.500" diaginertia="0.025 0.045 0.025"/>
+          <joint name="drive_fl_joint" type="hinge" axis="0 1 0" damping="1.5" armature="0.05"/>
+          <geom name="vis_swerve_tire_rubber_fl" class="visual" type="mesh" mesh="swerve_tire_rubber" material="mat_rubber_black"/>
+          <geom name="vis_swerve_rim_metal_fl" class="visual" type="mesh" mesh="swerve_rim_metal" material="mat_stainless_metal"/>
+          <geom name="col_wheel_fl" class="collision" type="cylinder" size="0.125 0.030" euler="1.5707963 0 0" friction="1.2 0.02 0.005" rgba="0.1 0.1 0.1 0.3"/>
+        </body>
+      </body>
+      <body name="swerve_steer_fr" pos="0.48 -0.38 0.22">
+        <inertial pos="0 0 -0.02" mass="6.500" diaginertia="0.06 0.06 0.04"/>
+        <joint name="steer_fr_joint" type="hinge" axis="0 0 1" range="-3.14159 3.14159" damping="8" armature="0.08"/>
+        <geom name="vis_swerve_fork_metal_fr" class="visual" type="mesh" mesh="swerve_fork_metal" material="mat_steel_dark"/>
+        <geom name="vis_swerve_fork_motor_dark_fr" class="visual" type="mesh" mesh="swerve_fork_motor_dark" material="mat_panel_dark"/>
+        <body name="swerve_wheel_fr" pos="0 0 -0.095">
+          <inertial pos="0 0 0" mass="5.500" diaginertia="0.025 0.045 0.025"/>
+          <joint name="drive_fr_joint" type="hinge" axis="0 1 0" damping="1.5" armature="0.05"/>
+          <geom name="vis_swerve_tire_rubber_fr" class="visual" type="mesh" mesh="swerve_tire_rubber" material="mat_rubber_black"/>
+          <geom name="vis_swerve_rim_metal_fr" class="visual" type="mesh" mesh="swerve_rim_metal" material="mat_stainless_metal"/>
+          <geom name="col_wheel_fr" class="collision" type="cylinder" size="0.125 0.030" euler="1.5707963 0 0" friction="1.2 0.02 0.005" rgba="0.1 0.1 0.1 0.3"/>
+        </body>
+      </body>
+      <body name="swerve_steer_rl" pos="-0.48 0.38 0.22">
+        <inertial pos="0 0 -0.02" mass="6.500" diaginertia="0.06 0.06 0.04"/>
+        <joint name="steer_rl_joint" type="hinge" axis="0 0 1" range="-3.14159 3.14159" damping="8" armature="0.08"/>
+        <geom name="vis_swerve_fork_metal_rl" class="visual" type="mesh" mesh="swerve_fork_metal" material="mat_steel_dark"/>
+        <geom name="vis_swerve_fork_motor_dark_rl" class="visual" type="mesh" mesh="swerve_fork_motor_dark" material="mat_panel_dark"/>
+        <body name="swerve_wheel_rl" pos="0 0 -0.095">
+          <inertial pos="0 0 0" mass="5.500" diaginertia="0.025 0.045 0.025"/>
+          <joint name="drive_rl_joint" type="hinge" axis="0 1 0" damping="1.5" armature="0.05"/>
+          <geom name="vis_swerve_tire_rubber_rl" class="visual" type="mesh" mesh="swerve_tire_rubber" material="mat_rubber_black"/>
+          <geom name="vis_swerve_rim_metal_rl" class="visual" type="mesh" mesh="swerve_rim_metal" material="mat_stainless_metal"/>
+          <geom name="col_wheel_rl" class="collision" type="cylinder" size="0.125 0.030" euler="1.5707963 0 0" friction="1.2 0.02 0.005" rgba="0.1 0.1 0.1 0.3"/>
+        </body>
+      </body>
+      <body name="swerve_steer_rr" pos="-0.48 -0.38 0.22">
+        <inertial pos="0 0 -0.02" mass="6.500" diaginertia="0.06 0.06 0.04"/>
+        <joint name="steer_rr_joint" type="hinge" axis="0 0 1" range="-3.14159 3.14159" damping="8" armature="0.08"/>
+        <geom name="vis_swerve_fork_metal_rr" class="visual" type="mesh" mesh="swerve_fork_metal" material="mat_steel_dark"/>
+        <geom name="vis_swerve_fork_motor_dark_rr" class="visual" type="mesh" mesh="swerve_fork_motor_dark" material="mat_panel_dark"/>
+        <body name="swerve_wheel_rr" pos="0 0 -0.095">
+          <inertial pos="0 0 0" mass="5.500" diaginertia="0.025 0.045 0.025"/>
+          <joint name="drive_rr_joint" type="hinge" axis="0 1 0" damping="1.5" armature="0.05"/>
+          <geom name="vis_swerve_tire_rubber_rr" class="visual" type="mesh" mesh="swerve_tire_rubber" material="mat_rubber_black"/>
+          <geom name="vis_swerve_rim_metal_rr" class="visual" type="mesh" mesh="swerve_rim_metal" material="mat_stainless_metal"/>
+          <geom name="col_wheel_rr" class="collision" type="cylinder" size="0.125 0.030" euler="1.5707963 0 0" friction="1.2 0.02 0.005" rgba="0.1 0.1 0.1 0.3"/>
+        </body>
+      </body>
+
+      <!-- Stage 1 nested accordion bellows (visual-only, equality-coupled) -->
+      <body name="bellows_s1_p1" pos="0.28 0 0.24">
+        <inertial pos="-0.02 0 1.23" mass="0.600" diaginertia="0.015 0.015 0.012"/>
+        <joint name="bellows_s1_p1_joint" type="slide" axis="0 0 1" range="0 1.65" damping="2" armature="0.01"/>
+        <geom name="vis_bellows_s1_p1" class="visual" type="mesh" mesh="bellows_s1_p1" material="mat_bellows_black"/>
+      </body>
+      <body name="bellows_s1_p2" pos="0.28 0 0.24">
+        <inertial pos="-0.02 0 1.23" mass="0.600" diaginertia="0.015 0.015 0.012"/>
+        <joint name="bellows_s1_p2_joint" type="slide" axis="0 0 1" range="0 1.65" damping="2" armature="0.01"/>
+        <geom name="vis_bellows_s1_p2" class="visual" type="mesh" mesh="bellows_s1_p2" material="mat_bellows_black"/>
+      </body>
+      <body name="bellows_s1_p3" pos="0.28 0 0.24">
+        <inertial pos="-0.02 0 1.23" mass="0.600" diaginertia="0.015 0.015 0.012"/>
+        <joint name="bellows_s1_p3_joint" type="slide" axis="0 0 1" range="0 1.65" damping="2" armature="0.01"/>
+        <geom name="vis_bellows_s1_p3" class="visual" type="mesh" mesh="bellows_s1_p3" material="mat_bellows_black"/>
+      </body>
+      <body name="bellows_s1_p4" pos="0.28 0 0.24">
+        <inertial pos="-0.02 0 1.23" mass="0.600" diaginertia="0.015 0.015 0.012"/>
+        <joint name="bellows_s1_p4_joint" type="slide" axis="0 0 1" range="0 1.65" damping="2" armature="0.01"/>
+        <geom name="vis_bellows_s1_p4" class="visual" type="mesh" mesh="bellows_s1_p4" material="mat_bellows_black"/>
+      </body>
+
+      <!-- Stage 1 vertical lift mast -->
+      <body name="mast_stage1_link" pos="0.28 0 0.24">
+        <inertial pos="-0.015 0 0.68" mass="24.000" diaginertia="4.2 4.1 0.35"/>
+        <joint name="lift_stage1_joint" type="slide" axis="0 0 1" range="0 1.60" damping="400" armature="2.0"/>
+        <geom name="vis_mast_s1_frame_dark" class="visual" type="mesh" mesh="mast_s1_frame_dark" material="mat_steel_dark"/>
+        <geom name="vis_mast_s1_rails_metal" class="visual" type="mesh" mesh="mast_s1_rails_metal" material="mat_stainless_metal"/>
+        <geom name="col_mast_s1" class="collision" type="box" pos="-0.016 0 0.68" size="0.08 0.145 0.80" rgba="0.3 0.3 0.3 0.25"/>
+
+        <!-- Stage 2 nested accordion bellows (visual-only, equality-coupled) -->
+        <body name="bellows_s2_p1" pos="0 0 0.04">
+          <inertial pos="-0.02 0 1.23" mass="0.600" diaginertia="0.012 0.012 0.010"/>
+          <joint name="bellows_s2_p1_joint" type="slide" axis="0 0 1" range="0 1.65" damping="2" armature="0.01"/>
+          <geom name="vis_bellows_s2_p1" class="visual" type="mesh" mesh="bellows_s2_p1" material="mat_bellows_black"/>
+        </body>
+        <body name="bellows_s2_p2" pos="0 0 0.04">
+          <inertial pos="-0.02 0 1.23" mass="0.600" diaginertia="0.012 0.012 0.010"/>
+          <joint name="bellows_s2_p2_joint" type="slide" axis="0 0 1" range="0 1.65" damping="2" armature="0.01"/>
+          <geom name="vis_bellows_s2_p2" class="visual" type="mesh" mesh="bellows_s2_p2" material="mat_bellows_black"/>
+        </body>
+        <body name="bellows_s2_p3" pos="0 0 0.04">
+          <inertial pos="-0.02 0 1.23" mass="0.600" diaginertia="0.012 0.012 0.010"/>
+          <joint name="bellows_s2_p3_joint" type="slide" axis="0 0 1" range="0 1.65" damping="2" armature="0.01"/>
+          <geom name="vis_bellows_s2_p3" class="visual" type="mesh" mesh="bellows_s2_p3" material="mat_bellows_black"/>
+        </body>
+        <body name="bellows_s2_p4" pos="0 0 0.04">
+          <inertial pos="-0.02 0 1.23" mass="0.600" diaginertia="0.012 0.012 0.010"/>
+          <joint name="bellows_s2_p4_joint" type="slide" axis="0 0 1" range="0 1.65" damping="2" armature="0.01"/>
+          <geom name="vis_bellows_s2_p4" class="visual" type="mesh" mesh="bellows_s2_p4" material="mat_bellows_black"/>
+        </body>
+
+        <!-- Stage 2 vertical lift mast + cantilever arm mount -->
+        <body name="mast_stage2_link" pos="0 0 0.04">
+          <inertial pos="0.04 0 0.78" mass="18.000" diaginertia="3.5 3.6 0.30"/>
+          <joint name="lift_stage2_joint" type="slide" axis="0 0 1" range="0 1.60" damping="320" armature="1.5"/>
+          <geom name="vis_mast_s2_frame_dark" class="visual" type="mesh" mesh="mast_s2_frame_dark" material="mat_steel_dark"/>
+          <geom name="vis_mast_s2_bracket_teal" class="visual" type="mesh" mesh="mast_s2_bracket_teal" material="mat_fengtan_teal"/>
+          <geom name="vis_mast_s2_flange_metal" class="visual" type="mesh" mesh="mast_s2_flange_metal" material="mat_stainless_metal"/>
+          <geom name="col_mast_s2" class="collision" type="box" pos="0.0 0 0.65" size="0.065 0.105 0.80" rgba="0.3 0.3 0.3 0.25"/>
+          <geom name="col_mast_cantilever" class="collision" type="box" pos="0.18 0 1.38" size="0.16 0.115 0.11" rgba="0.2 0.7 0.7 0.25"/>
+
+            <!-- Inverted 6-axis collaborative arm (reach 0.920 m) -->
+            <body name="arm_base_link" pos="0.24 0 1.24" quat="0 1 0 0">
+              <inertial pos="0 0 0.06" mass="3.500" diaginertia="0.015 0.015 0.018"/>
+              <geom name="vis_arm_base_body" class="visual" type="mesh" mesh="arm_base_body" material="mat_arm_body"/>
+              <geom name="vis_arm_base_ring" class="visual" type="mesh" mesh="arm_base_ring" material="mat_arm_joint_ring"/>
+              <geom name="vis_arm_base_hardware" class="visual" type="mesh" mesh="arm_base_hardware" material="mat_metal_stainless"/>
+              <geom name="vis_arm_base_connectors" class="visual" type="mesh" mesh="arm_base_connectors" material="mat_brass_connector"/>
+              <geom name="col_arm_base" class="collision" type="cylinder" pos="0 0 0.06" size="0.08 0.06"/>
+              <body name="arm_link1" pos="0 0 0.128">
+                <inertial pos="0 0.03 0" mass="3.200" diaginertia="0.012 0.012 0.01"/>
+                <joint name="arm_joint1" class="arm_joint" axis="0 0 1" range="-3.14159 3.14159" damping="80"/>
+                <geom name="vis_arm_link1_body" class="visual" type="mesh" mesh="arm_link1_body" material="mat_arm_body"/>
+                <geom name="vis_arm_link1_ring" class="visual" type="mesh" mesh="arm_link1_ring" material="mat_arm_joint_ring"/>
+                <geom name="col_arm_link1" class="collision" type="cylinder" pos="0 0.02 0.0" size="0.055 0.065"/>
+                <body name="arm_link2" pos="0 0.135 0">
+                  <inertial pos="0 0 0.21" mass="5.500" diaginertia="0.12 0.12 0.02"/>
+                  <joint name="arm_joint2" class="arm_joint" axis="0 1 0" range="-3.14159 3.14159" damping="90"/>
+                  <geom name="vis_arm_link2_body" class="visual" type="mesh" mesh="arm_link2_body" material="mat_arm_body"/>
+                  <geom name="vis_arm_link2_sleeve" class="visual" type="mesh" mesh="arm_link2_sleeve" material="mat_arm_sleeve"/>
+                  <geom name="vis_arm_link2_ring" class="visual" type="mesh" mesh="arm_link2_ring" material="mat_arm_joint_ring"/>
+                  <geom name="vis_arm_link2_clamps" class="visual" type="mesh" mesh="arm_link2_clamps" material="mat_arm_clamp_black"/>
+                  <geom name="col_arm_link2" class="collision" type="capsule" fromto="0 0 0.04 0 0 0.40" size="0.055"/>
+                  <body name="arm_link3" pos="0 -0.12 0.435">
+                    <inertial pos="0 0 0.19" mass="4.000" diaginertia="0.075 0.075 0.015"/>
+                    <joint name="arm_joint3" class="arm_joint" axis="0 1 0" range="-2.85000 2.85000" damping="65"/>
+                    <geom name="vis_arm_link3_body" class="visual" type="mesh" mesh="arm_link3_body" material="mat_arm_body"/>
+                    <geom name="vis_arm_link3_sleeve" class="visual" type="mesh" mesh="arm_link3_sleeve" material="mat_arm_sleeve"/>
+                    <geom name="vis_arm_link3_ring" class="visual" type="mesh" mesh="arm_link3_ring" material="mat_arm_joint_ring"/>
+                    <geom name="vis_arm_link3_clamps" class="visual" type="mesh" mesh="arm_link3_clamps" material="mat_arm_clamp_black"/>
+                    <geom name="col_arm_link3" class="collision" type="capsule" fromto="0 0 0.04 0 0 0.36" size="0.048"/>
+                    <body name="arm_link4" pos="0 0 0.395">
+                      <inertial pos="0 0.08 0" mass="2.000" diaginertia="0.006 0.005 0.006"/>
+                      <joint name="arm_joint4" class="arm_joint" axis="0 1 0" range="-3.14159 3.14159" damping="25"/>
+                      <geom name="vis_arm_link4_body" class="visual" type="mesh" mesh="arm_link4_body" material="mat_arm_body"/>
+                      <geom name="vis_arm_link4_ring" class="visual" type="mesh" mesh="arm_link4_ring" material="mat_arm_joint_ring"/>
+                      <geom name="col_arm_link4" class="collision" type="cylinder" pos="0 0.09 0" euler="1.5707963 0 0" size="0.040 0.045"/>
+                      <body name="arm_link5" pos="0 0.115 0">
+                        <inertial pos="0 0 0.06" mass="1.600" diaginertia="0.005 0.005 0.004"/>
+                        <joint name="arm_joint5" class="arm_joint" axis="0 0 1" range="-3.14159 3.14159" damping="25"/>
+                        <geom name="vis_arm_link5_body" class="visual" type="mesh" mesh="arm_link5_body" material="mat_arm_body"/>
+                        <geom name="vis_arm_link5_ring" class="visual" type="mesh" mesh="arm_link5_ring" material="mat_arm_joint_ring"/>
+                        <geom name="col_arm_link5" class="collision" type="cylinder" pos="0 0 0.08" size="0.038 0.045"/>
+                        <body name="arm_link6" pos="0 0 0.09">
+                          <inertial pos="0.02 0 0" mass="1.000" diaginertia="0.003 0.003 0.003"/>
+                          <joint name="arm_joint6" class="arm_joint" axis="0 1 0" range="-3.14159 3.14159" damping="15"/>
+                          <geom name="vis_arm_link6_body" class="visual" type="mesh" mesh="arm_link6_body" material="mat_arm_body"/>
+                          <geom name="vis_arm_link6_flange" class="visual" type="mesh" mesh="arm_link6_flange" material="mat_metal_dark_alu"/>
+                          <geom name="vis_arm_link6_hardware" class="visual" type="mesh" mesh="arm_link6_hardware" material="mat_metal_stainless"/>
+                          <geom name="vis_arm_link6_led" class="visual" type="mesh" mesh="arm_link6_led" material="mat_status_led"/>
+                          <geom name="col_arm_link6" class="collision" type="cylinder" pos="0.025 0 0" euler="0 1.5707963 0" size="0.038 0.026"/>
+                          <!-- FT-P320 Spray End Effector (AK47 gun + 180KG servo + linked trigger) -->
+                          <body name="spray_tool_link" pos="0.052 0 0">
+                            <inertial pos="0.14 0.0 0.02" mass="3.200" diaginertia="0.028 0.032 0.025"/>
+                            <geom name="vis_spray_flange_bracket" class="visual" type="mesh" mesh="spray_flange_bracket" material="mat_metal_dark_alu"/>
+                            <geom name="vis_spray_teal_guard" class="visual" type="mesh" mesh="spray_teal_guard" material="mat_fengtan_teal"/>
+                            <geom name="vis_spray_servo_body" class="visual" type="mesh" mesh="spray_servo_body" material="mat_metal_dark_alu"/>
+                            <geom name="vis_spray_gun_body" class="visual" type="mesh" mesh="spray_gun_body" material="mat_metal_stainless"/>
+                            <geom name="vis_spray_gun_hose" class="visual" type="mesh" mesh="spray_gun_hose" material="mat_arm_clamp_black"/>
+                            <geom name="vis_spray_nozzle_guard" class="visual" type="mesh" mesh="spray_nozzle_guard" material="mat_nozzle_guard"/>
+                            <geom name="vis_spray_nozzle_tip" class="visual" type="mesh" mesh="spray_nozzle_tip" material="mat_nozzle_tip"/>
+                            <geom name="vis_spray_status_led" class="visual" type="mesh" mesh="spray_status_led" material="mat_status_led"/>
+                            <geom name="vis_spray_fittings_brass" class="visual" type="mesh" mesh="spray_fittings_brass" material="mat_brass_connector"/>
+                            <geom name="col_spray_body" class="collision" type="box" pos="0.14 0.0 0.01" size="0.12 0.05 0.08"/>
+                            <site name="spray_tcp" pos="0.315 0 0.032" size="0.012" rgba="0.1 0.9 0.3 0.9"/>
+                            <body name="spray_servo_horn_link" pos="0.095 0.042 -0.052">
+                              <inertial pos="0.03 0 0.04" mass="0.150" diaginertia="0.0004 0.0004 0.0002"/>
+                              <joint name="spray_servo_joint" type="hinge" axis="0 -1 0" range="0.0000 0.8500" damping="0.8" armature="0.005"/>
+                              <geom name="vis_spray_servo_horn" class="visual" type="mesh" mesh="spray_servo_horn" material="mat_metal_silver"/>
+                            </body>
+                            <body name="spray_trigger_link" pos="0.185 0 0.048">
+                              <inertial pos="0 0.015 0.03" mass="0.100" diaginertia="0.0002 0.0002 0.0001"/>
+                              <joint name="spray_trigger_joint" type="hinge" axis="0 -1 0" range="0.0000 0.5500" damping="0.3" armature="0.002"/>
+                              <geom name="vis_spray_trigger" class="visual" type="mesh" mesh="spray_trigger" material="mat_metal_silver"/>
+                            </body>
+                          </body>
+                        </body>
+                      </body>
+                    </body>
+                  </body>
+                </body>
+              </body>
+            </body>
+        </body>
+      </body>
+  </body>
+</mujoco>

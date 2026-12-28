@@ -1,0 +1,395 @@
+#usda 1.0
+(
+    customLayerData = {
+        string creator = "MuJoCo USD Converter v0.6.1"
+    }
+    defaultPrim = "fengtan_p320_spray"
+    kilogramsPerUnit = 1
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+over "fengtan_p320_spray" (
+    prepend apiSchemas = ["IsaacRobotAPI"]
+)
+{
+    rel isaac:physics:robotJoints = [
+        </fengtan_p320_spray/Geometry/fengtan_base/swerve_steer_fl/steer_fl_joint>,
+        </fengtan_p320_spray/Geometry/fengtan_base/swerve_steer_fr/steer_fr_joint>,
+        </fengtan_p320_spray/Geometry/fengtan_base/swerve_steer_rl/steer_rl_joint>,
+        </fengtan_p320_spray/Geometry/fengtan_base/swerve_steer_rr/steer_rr_joint>,
+        </fengtan_p320_spray/Geometry/fengtan_base/bellows_s1_p1/bellows_s1_p1_joint>,
+        </fengtan_p320_spray/Geometry/fengtan_base/bellows_s1_p2/bellows_s1_p2_joint>,
+        </fengtan_p320_spray/Geometry/fengtan_base/bellows_s1_p3/bellows_s1_p3_joint>,
+        </fengtan_p320_spray/Geometry/fengtan_base/bellows_s1_p4/bellows_s1_p4_joint>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/lift_stage1_joint>,
+        </fengtan_p320_spray/Geometry/fengtan_base/swerve_steer_fl/swerve_wheel_fl/drive_fl_joint>,
+        </fengtan_p320_spray/Geometry/fengtan_base/swerve_steer_fr/swerve_wheel_fr/drive_fr_joint>,
+        </fengtan_p320_spray/Geometry/fengtan_base/swerve_steer_rl/swerve_wheel_rl/drive_rl_joint>,
+        </fengtan_p320_spray/Geometry/fengtan_base/swerve_steer_rr/swerve_wheel_rr/drive_rr_joint>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/bellows_s2_p1/bellows_s2_p1_joint>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/bellows_s2_p2/bellows_s2_p2_joint>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/bellows_s2_p3/bellows_s2_p3_joint>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/bellows_s2_p4/bellows_s2_p4_joint>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/mast_stage2_link/lift_stage2_joint>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/mast_stage2_link/arm_base_link/PhysicsFixedJoint>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/mast_stage2_link/arm_base_link/arm_link1/arm_joint1>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/mast_stage2_link/arm_base_link/arm_link1/arm_link2/arm_joint2>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/mast_stage2_link/arm_base_link/arm_link1/arm_link2/arm_link3/arm_joint3>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/mast_stage2_link/arm_base_link/arm_link1/arm_link2/arm_link3/arm_link4/arm_joint4>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/mast_stage2_link/arm_base_link/arm_link1/arm_link2/arm_link3/arm_link4/arm_link5/arm_joint5>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/mast_stage2_link/arm_base_link/arm_link1/arm_link2/arm_link3/arm_link4/arm_link5/arm_link6/arm_joint6>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/mast_stage2_link/arm_base_link/arm_link1/arm_link2/arm_link3/arm_link4/arm_link5/arm_link6/spray_tool_link/PhysicsFixedJoint>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/mast_stage2_link/arm_base_link/arm_link1/arm_link2/arm_link3/arm_link4/arm_link5/arm_link6/spray_tool_link/spray_servo_horn_link/spray_servo_joint>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/mast_stage2_link/arm_base_link/arm_link1/arm_link2/arm_link3/arm_link4/arm_link5/arm_link6/spray_tool_link/spray_trigger_link/spray_trigger_joint>,
+    ]
+    rel isaac:physics:robotLinks = [
+        </fengtan_p320_spray/Geometry/fengtan_base>,
+        </fengtan_p320_spray/Geometry/fengtan_base/swerve_steer_fl>,
+        </fengtan_p320_spray/Geometry/fengtan_base/swerve_steer_fl/swerve_wheel_fl>,
+        </fengtan_p320_spray/Geometry/fengtan_base/swerve_steer_fr>,
+        </fengtan_p320_spray/Geometry/fengtan_base/swerve_steer_fr/swerve_wheel_fr>,
+        </fengtan_p320_spray/Geometry/fengtan_base/swerve_steer_rl>,
+        </fengtan_p320_spray/Geometry/fengtan_base/swerve_steer_rl/swerve_wheel_rl>,
+        </fengtan_p320_spray/Geometry/fengtan_base/swerve_steer_rr>,
+        </fengtan_p320_spray/Geometry/fengtan_base/swerve_steer_rr/swerve_wheel_rr>,
+        </fengtan_p320_spray/Geometry/fengtan_base/bellows_s1_p1>,
+        </fengtan_p320_spray/Geometry/fengtan_base/bellows_s1_p2>,
+        </fengtan_p320_spray/Geometry/fengtan_base/bellows_s1_p3>,
+        </fengtan_p320_spray/Geometry/fengtan_base/bellows_s1_p4>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/bellows_s2_p1>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/bellows_s2_p2>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/bellows_s2_p3>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/bellows_s2_p4>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/mast_stage2_link>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/mast_stage2_link/arm_base_link>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/mast_stage2_link/arm_base_link/arm_link1>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/mast_stage2_link/arm_base_link/arm_link1/arm_link2>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/mast_stage2_link/arm_base_link/arm_link1/arm_link2/arm_link3>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/mast_stage2_link/arm_base_link/arm_link1/arm_link2/arm_link3/arm_link4>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/mast_stage2_link/arm_base_link/arm_link1/arm_link2/arm_link3/arm_link4/arm_link5>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/mast_stage2_link/arm_base_link/arm_link1/arm_link2/arm_link3/arm_link4/arm_link5/arm_link6>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/mast_stage2_link/arm_base_link/arm_link1/arm_link2/arm_link3/arm_link4/arm_link5/arm_link6/spray_tool_link>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/mast_stage2_link/arm_base_link/arm_link1/arm_link2/arm_link3/arm_link4/arm_link5/arm_link6/spray_tool_link/spray_servo_horn_link>,
+        </fengtan_p320_spray/Geometry/fengtan_base/mast_stage1_link/mast_stage2_link/arm_base_link/arm_link1/arm_link2/arm_link3/arm_link4/arm_link5/arm_link6/spray_tool_link/spray_trigger_link>,
+    ]
+    token isaac:robotType = "Default"
+
+    over "Geometry"
+    {
+        over "fengtan_base" (
+            prepend apiSchemas = ["IsaacLinkAPI"]
+        )
+        {
+            over "swerve_steer_fl" (
+                prepend apiSchemas = ["IsaacLinkAPI"]
+            )
+            {
+                over "swerve_wheel_fl" (
+                    prepend apiSchemas = ["IsaacLinkAPI"]
+                )
+                {
+                    over "drive_fl_joint" (
+                        prepend apiSchemas = ["IsaacJointAPI"]
+                    )
+                    {
+                    }
+                }
+
+                over "steer_fl_joint" (
+                    prepend apiSchemas = ["IsaacJointAPI"]
+                )
+                {
+                }
+            }
+
+            over "swerve_steer_fr" (
+                prepend apiSchemas = ["IsaacLinkAPI"]
+            )
+            {
+                over "swerve_wheel_fr" (
+                    prepend apiSchemas = ["IsaacLinkAPI"]
+                )
+                {
+                    over "drive_fr_joint" (
+                        prepend apiSchemas = ["IsaacJointAPI"]
+                    )
+                    {
+                    }
+                }
+
+                over "steer_fr_joint" (
+                    prepend apiSchemas = ["IsaacJointAPI"]
+                )
+                {
+                }
+            }
+
+            over "swerve_steer_rl" (
+                prepend apiSchemas = ["IsaacLinkAPI"]
+            )
+            {
+                over "swerve_wheel_rl" (
+                    prepend apiSchemas = ["IsaacLinkAPI"]
+                )
+                {
+                    over "drive_rl_joint" (
+                        prepend apiSchemas = ["IsaacJointAPI"]
+                    )
+                    {
+                    }
+                }
+
+                over "steer_rl_joint" (
+                    prepend apiSchemas = ["IsaacJointAPI"]
+                )
+                {
+                }
+            }
+
+            over "swerve_steer_rr" (
+                prepend apiSchemas = ["IsaacLinkAPI"]
+            )
+            {
+                over "swerve_wheel_rr" (
+                    prepend apiSchemas = ["IsaacLinkAPI"]
+                )
+                {
+                    over "drive_rr_joint" (
+                        prepend apiSchemas = ["IsaacJointAPI"]
+                    )
+                    {
+                    }
+                }
+
+                over "steer_rr_joint" (
+                    prepend apiSchemas = ["IsaacJointAPI"]
+                )
+                {
+                }
+            }
+
+            over "bellows_s1_p1" (
+                prepend apiSchemas = ["IsaacLinkAPI"]
+            )
+            {
+                over "bellows_s1_p1_joint" (
+                    prepend apiSchemas = ["IsaacJointAPI"]
+                )
+                {
+                }
+            }
+
+            over "bellows_s1_p2" (
+                prepend apiSchemas = ["IsaacLinkAPI"]
+            )
+            {
+                over "bellows_s1_p2_joint" (
+                    prepend apiSchemas = ["IsaacJointAPI"]
+                )
+                {
+                }
+            }
+
+            over "bellows_s1_p3" (
+                prepend apiSchemas = ["IsaacLinkAPI"]
+            )
+            {
+                over "bellows_s1_p3_joint" (
+                    prepend apiSchemas = ["IsaacJointAPI"]
+                )
+                {
+                }
+            }
+
+            over "bellows_s1_p4" (
+                prepend apiSchemas = ["IsaacLinkAPI"]
+            )
+            {
+                over "bellows_s1_p4_joint" (
+                    prepend apiSchemas = ["IsaacJointAPI"]
+                )
+                {
+                }
+            }
+
+            over "mast_stage1_link" (
+                prepend apiSchemas = ["IsaacLinkAPI"]
+            )
+            {
+                over "bellows_s2_p1" (
+                    prepend apiSchemas = ["IsaacLinkAPI"]
+                )
+                {
+                    over "bellows_s2_p1_joint" (
+                        prepend apiSchemas = ["IsaacJointAPI"]
+                    )
+                    {
+                    }
+                }
+
+                over "bellows_s2_p2" (
+                    prepend apiSchemas = ["IsaacLinkAPI"]
+                )
+                {
+                    over "bellows_s2_p2_joint" (
+                        prepend apiSchemas = ["IsaacJointAPI"]
+                    )
+                    {
+                    }
+                }
+
+                over "bellows_s2_p3" (
+                    prepend apiSchemas = ["IsaacLinkAPI"]
+                )
+                {
+                    over "bellows_s2_p3_joint" (
+                        prepend apiSchemas = ["IsaacJointAPI"]
+                    )
+                    {
+                    }
+                }
+
+                over "bellows_s2_p4" (
+                    prepend apiSchemas = ["IsaacLinkAPI"]
+                )
+                {
+                    over "bellows_s2_p4_joint" (
+                        prepend apiSchemas = ["IsaacJointAPI"]
+                    )
+                    {
+                    }
+                }
+
+                over "mast_stage2_link" (
+                    prepend apiSchemas = ["IsaacLinkAPI"]
+                )
+                {
+                    over "arm_base_link" (
+                        prepend apiSchemas = ["IsaacLinkAPI"]
+                    )
+                    {
+                        over "arm_link1" (
+                            prepend apiSchemas = ["IsaacLinkAPI"]
+                        )
+                        {
+                            over "arm_link2" (
+                                prepend apiSchemas = ["IsaacLinkAPI"]
+                            )
+                            {
+                                over "arm_link3" (
+                                    prepend apiSchemas = ["IsaacLinkAPI"]
+                                )
+                                {
+                                    over "arm_link4" (
+                                        prepend apiSchemas = ["IsaacLinkAPI"]
+                                    )
+                                    {
+                                        over "arm_link5" (
+                                            prepend apiSchemas = ["IsaacLinkAPI"]
+                                        )
+                                        {
+                                            over "arm_link6" (
+                                                prepend apiSchemas = ["IsaacLinkAPI"]
+                                            )
+                                            {
+                                                over "spray_tool_link" (
+                                                    prepend apiSchemas = ["IsaacLinkAPI"]
+                                                )
+                                                {
+                                                    over "spray_servo_horn_link" (
+                                                        prepend apiSchemas = ["IsaacLinkAPI"]
+                                                    )
+                                                    {
+                                                        over "spray_servo_joint" (
+                                                            prepend apiSchemas = ["IsaacJointAPI"]
+                                                        )
+                                                        {
+                                                        }
+                                                    }
+
+                                                    over "spray_trigger_link" (
+                                                        prepend apiSchemas = ["IsaacLinkAPI"]
+                                                    )
+                                                    {
+                                                        over "spray_trigger_joint" (
+                                                            prepend apiSchemas = ["IsaacJointAPI"]
+                                                        )
+                                                        {
+                                                        }
+                                                    }
+
+                                                    over "PhysicsFixedJoint" (
+                                                        prepend apiSchemas = ["IsaacJointAPI"]
+                                                    )
+                                                    {
+                                                    }
+                                                }
+
+                                                over "arm_joint6" (
+                                                    prepend apiSchemas = ["IsaacJointAPI"]
+                                                )
+                                                {
+                                                }
+                                            }
+
+                                            over "arm_joint5" (
+                                                prepend apiSchemas = ["IsaacJointAPI"]
+                                            )
+                                            {
+                                            }
+                                        }
+
+                                        over "arm_joint4" (
+                                            prepend apiSchemas = ["IsaacJointAPI"]
+                                        )
+                                        {
+                                        }
+                                    }
+
+                                    over "arm_joint3" (
+                                        prepend apiSchemas = ["IsaacJointAPI"]
+                                    )
+                                    {
+                                    }
+                                }
+
+                                over "arm_joint2" (
+                                    prepend apiSchemas = ["IsaacJointAPI"]
+                                )
+                                {
+                                }
+                            }
+
+                            over "arm_joint1" (
+                                prepend apiSchemas = ["IsaacJointAPI"]
+                            )
+                            {
+                            }
+                        }
+
+                        over "PhysicsFixedJoint" (
+                            prepend apiSchemas = ["IsaacJointAPI"]
+                        )
+                        {
+                        }
+                    }
+
+                    over "lift_stage2_joint" (
+                        prepend apiSchemas = ["IsaacJointAPI"]
+                    )
+                    {
+                    }
+                }
+
+                over "lift_stage1_joint" (
+                    prepend apiSchemas = ["IsaacJointAPI"]
+                )
+                {
+                }
+            }
+        }
+    }
+}
+

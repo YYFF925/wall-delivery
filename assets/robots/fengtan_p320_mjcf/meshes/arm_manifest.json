@@ -1,0 +1,1627 @@
+{
+  "schema_version": "1.0",
+  "units": "meters",
+  "stl_format": "binary",
+  "effective_reach_m": 0.92,
+  "coordinate_convention": {
+    "arm_base_mount_in_stage2_pos": [
+      0.24,
+      0.0,
+      1.24
+    ],
+    "arm_base_mount_in_stage2_quat_wxyz": [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+    ],
+    "tool_flange_pos": [
+      0.052,
+      0.0,
+      0.0
+    ],
+    "tool_mount_quat_wxyz": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "tool_forward_axis_in_link6": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "tool_up_axis_in_link6": [
+      0.0,
+      0.0,
+      -1.0
+    ],
+    "notes": "Because arm_base_link is mounted upside down (quat=[0,1,0,0]), when sum(q2+q3+q4+q6)=0 in arm_link6 local frame: +X points world forward (toward wall), -Z points world UP, +Z points world DOWN, +Y points world right."
+  },
+  "materials": {
+    "mat_arm_body": [
+      0.84,
+      0.86,
+      0.88,
+      1.0
+    ],
+    "mat_arm_sleeve": [
+      0.91,
+      0.91,
+      0.89,
+      1.0
+    ],
+    "mat_arm_joint_ring": [
+      0.2,
+      0.22,
+      0.25,
+      1.0
+    ],
+    "mat_arm_clamp_black": [
+      0.09,
+      0.095,
+      0.105,
+      1.0
+    ],
+    "mat_fengtan_teal": [
+      0.157,
+      0.588,
+      0.596,
+      1.0
+    ],
+    "mat_nozzle_guard": [
+      0.125,
+      0.49,
+      0.51,
+      1.0
+    ],
+    "mat_nozzle_tip": [
+      0.15,
+      0.16,
+      0.18,
+      1.0
+    ],
+    "mat_metal_stainless": [
+      0.78,
+      0.8,
+      0.83,
+      1.0
+    ],
+    "mat_metal_chrome": [
+      0.86,
+      0.88,
+      0.91,
+      1.0
+    ],
+    "mat_metal_dark_alu": [
+      0.22,
+      0.24,
+      0.27,
+      1.0
+    ],
+    "mat_metal_silver": [
+      0.68,
+      0.71,
+      0.75,
+      1.0
+    ],
+    "mat_brass_connector": [
+      0.76,
+      0.62,
+      0.3,
+      1.0
+    ],
+    "mat_brush_black": [
+      0.07,
+      0.075,
+      0.085,
+      1.0
+    ],
+    "mat_hose_grey": [
+      0.62,
+      0.64,
+      0.67,
+      1.0
+    ],
+    "mat_laser_red": [
+      0.95,
+      0.08,
+      0.08,
+      1.0
+    ],
+    "mat_status_led": [
+      0.1,
+      0.88,
+      0.58,
+      1.0
+    ],
+    "mat_foam_pad": [
+      0.2,
+      0.21,
+      0.23,
+      1.0
+    ],
+    "mat_sandpaper": [
+      0.78,
+      0.73,
+      0.65,
+      1.0
+    ]
+  },
+  "arm_links": [
+    {
+      "name": "arm_base_link",
+      "parent": "mast_stage2_link",
+      "pos": [
+        0.24,
+        0.0,
+        1.24
+      ],
+      "quat_wxyz": [
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ],
+      "joint_name": null,
+      "joint_axis": null,
+      "joint_range": null,
+      "meshes": [
+        {
+          "file": "arm_base_body.stl",
+          "path": "arm/arm_base_body.stl",
+          "material": "mat_arm_body",
+          "rgba": [
+            0.84,
+            0.86,
+            0.88,
+            1.0
+          ],
+          "faces": 780,
+          "bbox_min": [
+            -0.092,
+            -0.092,
+            0.0
+          ],
+          "bbox_max": [
+            0.092,
+            0.092,
+            0.122
+          ]
+        },
+        {
+          "file": "arm_base_ring.stl",
+          "path": "arm/arm_base_ring.stl",
+          "material": "mat_arm_joint_ring",
+          "rgba": [
+            0.2,
+            0.22,
+            0.25,
+            1.0
+          ],
+          "faces": 384,
+          "bbox_min": [
+            -0.067,
+            -0.067,
+            0.118
+          ],
+          "bbox_max": [
+            0.067,
+            0.067,
+            0.128
+          ]
+        },
+        {
+          "file": "arm_base_hardware.stl",
+          "path": "arm/arm_base_hardware.stl",
+          "material": "mat_metal_stainless",
+          "rgba": [
+            0.78,
+            0.8,
+            0.83,
+            1.0
+          ],
+          "faces": 352,
+          "bbox_min": [
+            -0.102,
+            -0.07954,
+            0.016
+          ],
+          "bbox_max": [
+            0.08041,
+            0.07954,
+            0.075
+          ]
+        },
+        {
+          "file": "arm_base_connectors.stl",
+          "path": "arm/arm_base_connectors.stl",
+          "material": "mat_brass_connector",
+          "rgba": [
+            0.76,
+            0.62,
+            0.3,
+            1.0
+          ],
+          "faces": 160,
+          "bbox_min": [
+            -0.112,
+            -0.026,
+            0.052
+          ],
+          "bbox_max": [
+            -0.1,
+            0.024,
+            0.072
+          ]
+        }
+      ]
+    },
+    {
+      "name": "arm_link1",
+      "parent": "arm_base_link",
+      "pos": [
+        0.0,
+        0.0,
+        0.128
+      ],
+      "quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "joint_name": "arm_joint1",
+      "joint_axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "joint_range": [
+        -3.14159,
+        3.14159
+      ],
+      "meshes": [
+        {
+          "file": "arm_link1_body.stl",
+          "path": "arm/arm_link1_body.stl",
+          "material": "mat_arm_body",
+          "rgba": [
+            0.84,
+            0.86,
+            0.88,
+            1.0
+          ],
+          "faces": 1624,
+          "bbox_min": [
+            -0.064,
+            -0.064,
+            -0.055
+          ],
+          "bbox_max": [
+            0.064,
+            0.08048,
+            0.08
+          ]
+        },
+        {
+          "file": "arm_link1_ring.stl",
+          "path": "arm/arm_link1_ring.stl",
+          "material": "mat_arm_joint_ring",
+          "rgba": [
+            0.2,
+            0.22,
+            0.25,
+            1.0
+          ],
+          "faces": 888,
+          "bbox_min": [
+            -0.066,
+            -0.08,
+            -0.056
+          ],
+          "bbox_max": [
+            0.066,
+            0.078,
+            0.056
+          ]
+        }
+      ]
+    },
+    {
+      "name": "arm_link2",
+      "parent": "arm_link1",
+      "pos": [
+        0.0,
+        0.135,
+        0.0
+      ],
+      "quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "joint_name": "arm_joint2",
+      "joint_axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "joint_range": [
+        -3.14159,
+        3.14159
+      ],
+      "meshes": [
+        {
+          "file": "arm_link2_body.stl",
+          "path": "arm/arm_link2_body.stl",
+          "material": "mat_arm_body",
+          "rgba": [
+            0.84,
+            0.86,
+            0.88,
+            1.0
+          ],
+          "faces": 928,
+          "bbox_min": [
+            -0.056,
+            -0.066,
+            -0.056
+          ],
+          "bbox_max": [
+            0.056,
+            0.06,
+            0.484
+          ]
+        },
+        {
+          "file": "arm_link2_sleeve.stl",
+          "path": "arm/arm_link2_sleeve.stl",
+          "material": "mat_arm_sleeve",
+          "rgba": [
+            0.91,
+            0.91,
+            0.89,
+            1.0
+          ],
+          "faces": 4176,
+          "bbox_min": [
+            -0.06398,
+            -0.06398,
+            0.072
+          ],
+          "bbox_max": [
+            0.06398,
+            0.06398,
+            0.368
+          ]
+        },
+        {
+          "file": "arm_link2_ring.stl",
+          "path": "arm/arm_link2_ring.stl",
+          "material": "mat_arm_joint_ring",
+          "rgba": [
+            0.2,
+            0.22,
+            0.25,
+            1.0
+          ],
+          "faces": 1216,
+          "bbox_min": [
+            -0.057,
+            -0.066,
+            -0.057
+          ],
+          "bbox_max": [
+            0.057,
+            0.082,
+            0.485
+          ]
+        },
+        {
+          "file": "arm_link2_clamps.stl",
+          "path": "arm/arm_link2_clamps.stl",
+          "material": "mat_arm_clamp_black",
+          "rgba": [
+            0.09,
+            0.095,
+            0.105,
+            1.0
+          ],
+          "faces": 792,
+          "bbox_min": [
+            -0.065,
+            -0.065,
+            0.124
+          ],
+          "bbox_max": [
+            0.082,
+            0.065,
+            0.306
+          ]
+        }
+      ]
+    },
+    {
+      "name": "arm_link3",
+      "parent": "arm_link2",
+      "pos": [
+        0.0,
+        -0.12,
+        0.435
+      ],
+      "quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "joint_name": "arm_joint3",
+      "joint_axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "joint_range": [
+        -2.85,
+        2.85
+      ],
+      "meshes": [
+        {
+          "file": "arm_link3_body.stl",
+          "path": "arm/arm_link3_body.stl",
+          "material": "mat_arm_body",
+          "rgba": [
+            0.84,
+            0.86,
+            0.88,
+            1.0
+          ],
+          "faces": 896,
+          "bbox_min": [
+            -0.048,
+            -0.048,
+            -0.048
+          ],
+          "bbox_max": [
+            0.048,
+            0.054,
+            0.436
+          ]
+        },
+        {
+          "file": "arm_link3_sleeve.stl",
+          "path": "arm/arm_link3_sleeve.stl",
+          "material": "mat_arm_sleeve",
+          "rgba": [
+            0.91,
+            0.91,
+            0.89,
+            1.0
+          ],
+          "faces": 3888,
+          "bbox_min": [
+            -0.05398,
+            -0.05398,
+            0.062
+          ],
+          "bbox_max": [
+            0.05398,
+            0.05398,
+            0.338
+          ]
+        },
+        {
+          "file": "arm_link3_ring.stl",
+          "path": "arm/arm_link3_ring.stl",
+          "material": "mat_arm_joint_ring",
+          "rgba": [
+            0.2,
+            0.22,
+            0.25,
+            1.0
+          ],
+          "faces": 1152,
+          "bbox_min": [
+            -0.049,
+            -0.066,
+            -0.049
+          ],
+          "bbox_max": [
+            0.049,
+            0.054,
+            0.437
+          ]
+        },
+        {
+          "file": "arm_link3_clamps.stl",
+          "path": "arm/arm_link3_clamps.stl",
+          "material": "mat_arm_clamp_black",
+          "rgba": [
+            0.09,
+            0.095,
+            0.105,
+            1.0
+          ],
+          "faces": 792,
+          "bbox_min": [
+            -0.055,
+            -0.055,
+            0.12
+          ],
+          "bbox_max": [
+            0.07,
+            0.055,
+            0.275
+          ]
+        }
+      ]
+    },
+    {
+      "name": "arm_link4",
+      "parent": "arm_link3",
+      "pos": [
+        0.0,
+        0.0,
+        0.395
+      ],
+      "quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "joint_name": "arm_joint4",
+      "joint_axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "joint_range": [
+        -3.14159,
+        3.14159
+      ],
+      "meshes": [
+        {
+          "file": "arm_link4_body.stl",
+          "path": "arm/arm_link4_body.stl",
+          "material": "mat_arm_body",
+          "rgba": [
+            0.84,
+            0.86,
+            0.88,
+            1.0
+          ],
+          "faces": 648,
+          "bbox_min": [
+            -0.041,
+            0.044,
+            -0.042
+          ],
+          "bbox_max": [
+            0.041,
+            0.154,
+            0.041
+          ]
+        },
+        {
+          "file": "arm_link4_ring.stl",
+          "path": "arm/arm_link4_ring.stl",
+          "material": "mat_arm_joint_ring",
+          "rgba": [
+            0.2,
+            0.22,
+            0.25,
+            1.0
+          ],
+          "faces": 576,
+          "bbox_min": [
+            -0.042,
+            0.044,
+            -0.042
+          ],
+          "bbox_max": [
+            0.042,
+            0.155,
+            0.042
+          ]
+        }
+      ]
+    },
+    {
+      "name": "arm_link5",
+      "parent": "arm_link4",
+      "pos": [
+        0.0,
+        0.115,
+        0.0
+      ],
+      "quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "joint_name": "arm_joint5",
+      "joint_axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "joint_range": [
+        -3.14159,
+        3.14159
+      ],
+      "meshes": [
+        {
+          "file": "arm_link5_body.stl",
+          "path": "arm/arm_link5_body.stl",
+          "material": "mat_arm_body",
+          "rgba": [
+            0.84,
+            0.86,
+            0.88,
+            1.0
+          ],
+          "faces": 576,
+          "bbox_min": [
+            -0.039,
+            -0.039,
+            0.036
+          ],
+          "bbox_max": [
+            0.039,
+            0.04,
+            0.129
+          ]
+        },
+        {
+          "file": "arm_link5_ring.stl",
+          "path": "arm/arm_link5_ring.stl",
+          "material": "mat_arm_joint_ring",
+          "rgba": [
+            0.2,
+            0.22,
+            0.25,
+            1.0
+          ],
+          "faces": 672,
+          "bbox_min": [
+            -0.04,
+            -0.052,
+            0.036
+          ],
+          "bbox_max": [
+            0.04,
+            0.052,
+            0.128
+          ]
+        }
+      ]
+    },
+    {
+      "name": "arm_link6",
+      "parent": "arm_link5",
+      "pos": [
+        0.0,
+        0.0,
+        0.09
+      ],
+      "quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "joint_name": "arm_joint6",
+      "joint_axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "joint_range": [
+        -3.14159,
+        3.14159
+      ],
+      "tool_flange_pos": [
+        0.052,
+        0.0,
+        0.0
+      ],
+      "tool_forward_axis_in_link6": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "tool_up_axis_in_link6": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "meshes": [
+        {
+          "file": "arm_link6_body.stl",
+          "path": "arm/arm_link6_body.stl",
+          "material": "mat_arm_body",
+          "rgba": [
+            0.84,
+            0.86,
+            0.88,
+            1.0
+          ],
+          "faces": 576,
+          "bbox_min": [
+            -0.036,
+            -0.04,
+            -0.04
+          ],
+          "bbox_max": [
+            0.038,
+            0.04,
+            0.04
+          ]
+        },
+        {
+          "file": "arm_link6_flange.stl",
+          "path": "arm/arm_link6_flange.stl",
+          "material": "mat_metal_dark_alu",
+          "rgba": [
+            0.22,
+            0.24,
+            0.27,
+            1.0
+          ],
+          "faces": 384,
+          "bbox_min": [
+            0.038,
+            -0.043,
+            -0.043
+          ],
+          "bbox_max": [
+            0.052,
+            0.043,
+            0.043
+          ]
+        },
+        {
+          "file": "arm_link6_hardware.stl",
+          "path": "arm/arm_link6_hardware.stl",
+          "material": "mat_metal_stainless",
+          "rgba": [
+            0.78,
+            0.8,
+            0.83,
+            1.0
+          ],
+          "faces": 272,
+          "bbox_min": [
+            0.048,
+            -0.03564,
+            -0.03191
+          ],
+          "bbox_max": [
+            0.055,
+            0.03564,
+            0.03191
+          ]
+        },
+        {
+          "file": "arm_link6_led.stl",
+          "path": "arm/arm_link6_led.stl",
+          "material": "mat_status_led",
+          "rgba": [
+            0.1,
+            0.88,
+            0.58,
+            1.0
+          ],
+          "faces": 288,
+          "bbox_min": [
+            0.028,
+            -0.037,
+            -0.037
+          ],
+          "bbox_max": [
+            0.033,
+            0.037,
+            0.037
+          ]
+        }
+      ]
+    }
+  ],
+  "spray_tool": {
+    "name": "ft_p320_spray_tool",
+    "mount_parent": "arm_link6",
+    "mount_pos_in_link6": [
+      0.052,
+      0.0,
+      0.0
+    ],
+    "mount_quat_wxyz": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "tool_forward_axis_in_link6": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "tcp_name": "spray_tcp",
+    "tcp_pos_in_tool": [
+      0.315,
+      0.0,
+      0.032
+    ],
+    "tcp_pos_in_link6": [
+      0.367,
+      0.0,
+      0.032
+    ],
+    "spray_direction_in_tool": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "servo": {
+      "joint_name": "spray_servo_joint",
+      "pivot_pos_in_tool": [
+        0.095,
+        0.042,
+        -0.052
+      ],
+      "joint_axis": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "joint_range": [
+        0.0,
+        0.85
+      ],
+      "meshes": [
+        {
+          "file": "spray_servo_horn.stl",
+          "path": "tools/spray_servo_horn.stl",
+          "material": "mat_metal_silver",
+          "rgba": [
+            0.68,
+            0.71,
+            0.75,
+            1.0
+          ],
+          "faces": 368,
+          "bbox_min": [
+            -0.014,
+            -0.025,
+            -0.014
+          ],
+          "bbox_max": [
+            0.0915,
+            0.02,
+            0.1315
+          ]
+        }
+      ]
+    },
+    "trigger": {
+      "joint_name": "spray_trigger_joint",
+      "pivot_pos_in_tool": [
+        0.185,
+        0.0,
+        0.048
+      ],
+      "joint_axis": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "joint_range": [
+        0.0,
+        0.55
+      ],
+      "coupling_ratio_to_servo": 0.6,
+      "meshes": [
+        {
+          "file": "spray_trigger.stl",
+          "path": "tools/spray_trigger.stl",
+          "material": "mat_metal_silver",
+          "rgba": [
+            0.68,
+            0.71,
+            0.75,
+            1.0
+          ],
+          "faces": 128,
+          "bbox_min": [
+            -0.011,
+            -0.007,
+            -0.004
+          ],
+          "bbox_max": [
+            0.008,
+            0.042,
+            0.068
+          ]
+        }
+      ]
+    },
+    "meshes": [
+      {
+        "file": "spray_flange_bracket.stl",
+        "path": "tools/spray_flange_bracket.stl",
+        "material": "mat_metal_dark_alu",
+        "rgba": [
+          0.22,
+          0.24,
+          0.27,
+          1.0
+        ],
+        "faces": 660,
+        "bbox_min": [
+          -0.0,
+          -0.043,
+          -0.092
+        ],
+        "bbox_max": [
+          0.139,
+          0.043,
+          0.043
+        ]
+      },
+      {
+        "file": "spray_teal_guard.stl",
+        "path": "tools/spray_teal_guard.stl",
+        "material": "mat_fengtan_teal",
+        "rgba": [
+          0.157,
+          0.588,
+          0.596,
+          1.0
+        ],
+        "faces": 972,
+        "bbox_min": [
+          0.02,
+          -0.069,
+          -0.11916
+        ],
+        "bbox_max": [
+          0.17958,
+          0.066,
+          -0.003
+        ]
+      },
+      {
+        "file": "spray_servo_body.stl",
+        "path": "tools/spray_servo_body.stl",
+        "material": "mat_metal_dark_alu",
+        "rgba": [
+          0.22,
+          0.24,
+          0.27,
+          1.0
+        ],
+        "faces": 276,
+        "bbox_min": [
+          0.038,
+          -0.02,
+          -0.087
+        ],
+        "bbox_max": [
+          0.138,
+          0.028,
+          -0.021
+        ]
+      },
+      {
+        "file": "spray_gun_body.stl",
+        "path": "tools/spray_gun_body.stl",
+        "material": "mat_metal_stainless",
+        "rgba": [
+          0.78,
+          0.8,
+          0.83,
+          1.0
+        ],
+        "faces": 980,
+        "bbox_min": [
+          0.038,
+          -0.02,
+          0.013
+        ],
+        "bbox_max": [
+          0.262,
+          0.02,
+          0.205
+        ]
+      },
+      {
+        "file": "spray_gun_hose.stl",
+        "path": "tools/spray_gun_hose.stl",
+        "material": "mat_arm_clamp_black",
+        "rgba": [
+          0.09,
+          0.095,
+          0.105,
+          1.0
+        ],
+        "faces": 1120,
+        "bbox_min": [
+          -0.05714,
+          -0.02209,
+          0.0252
+        ],
+        "bbox_max": [
+          0.05762,
+          0.01047,
+          0.20693
+        ]
+      },
+      {
+        "file": "spray_nozzle_guard.stl",
+        "path": "tools/spray_nozzle_guard.stl",
+        "material": "mat_nozzle_guard",
+        "rgba": [
+          0.125,
+          0.49,
+          0.51,
+          1.0
+        ],
+        "faces": 184,
+        "bbox_min": [
+          0.258,
+          -0.024,
+          0.008
+        ],
+        "bbox_max": [
+          0.312,
+          0.024,
+          0.056
+        ]
+      },
+      {
+        "file": "spray_nozzle_tip.stl",
+        "path": "tools/spray_nozzle_tip.stl",
+        "material": "mat_nozzle_tip",
+        "rgba": [
+          0.15,
+          0.16,
+          0.18,
+          1.0
+        ],
+        "faces": 376,
+        "bbox_min": [
+          0.2775,
+          -0.03,
+          0.018
+        ],
+        "bbox_max": [
+          0.3,
+          0.03,
+          0.046
+        ]
+      },
+      {
+        "file": "spray_status_led.stl",
+        "path": "tools/spray_status_led.stl",
+        "material": "mat_status_led",
+        "rgba": [
+          0.1,
+          0.88,
+          0.58,
+          1.0
+        ],
+        "faces": 108,
+        "bbox_min": [
+          0.166,
+          -0.038,
+          -0.108
+        ],
+        "bbox_max": [
+          0.178,
+          0.038,
+          -0.1
+        ]
+      },
+      {
+        "file": "spray_fittings_brass.stl",
+        "path": "tools/spray_fittings_brass.stl",
+        "material": "mat_brass_connector",
+        "rgba": [
+          0.76,
+          0.62,
+          0.3,
+          1.0
+        ],
+        "faces": 456,
+        "bbox_min": [
+          0.008,
+          -0.0228,
+          -0.068
+        ],
+        "bbox_max": [
+          0.191,
+          0.042,
+          0.207
+        ]
+      }
+    ]
+  },
+  "sander_tool": {
+    "name": "phi225_disc_sander_tool",
+    "mount_parent": "arm_link6",
+    "mount_pos_in_link6": [
+      0.052,
+      0.0,
+      0.0
+    ],
+    "mount_quat_wxyz": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "tool_forward_axis_in_link6": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "compliance_axis": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "compliance_range": [
+      -0.005,
+      0.045
+    ],
+    "gimbal_center_in_tool": [
+      0.18,
+      0.0,
+      0.0
+    ],
+    "spin_axis": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "disc_radius": 0.1125,
+    "disc_diameter": 0.225,
+    "disc_thickness": 0.016,
+    "disc_face_pos_in_disc_link": [
+      0.016,
+      0.0,
+      0.0
+    ],
+    "disc_face_pos_in_tool": [
+      0.252,
+      0.0,
+      0.0
+    ],
+    "disc_face_pos_in_link6": [
+      0.304,
+      0.0,
+      0.0
+    ],
+    "disc_normal_in_tool": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "tcp_name": "sander_tcp",
+    "tcp_pos_in_disc_link": [
+      0.016,
+      0.0,
+      0.0
+    ],
+    "tcp_pos_in_tool": [
+      0.252,
+      0.0,
+      0.0
+    ],
+    "links": {
+      "sander_mount": {
+        "parent": "arm_link6",
+        "pos": [
+          0.052,
+          0.0,
+          0.0
+        ],
+        "meshes": [
+          {
+            "file": "sander_base_flange.stl",
+            "path": "tools/sander_base_flange.stl",
+            "material": "mat_metal_dark_alu",
+            "rgba": [
+              0.22,
+              0.24,
+              0.27,
+              1.0
+            ],
+            "faces": 836,
+            "bbox_min": [
+              -0.0,
+              -0.094,
+              -0.046
+            ],
+            "bbox_max": [
+              0.088,
+              0.094,
+              0.046
+            ]
+          },
+          {
+            "file": "sander_guide_rods.stl",
+            "path": "tools/sander_guide_rods.stl",
+            "material": "mat_metal_chrome",
+            "rgba": [
+              0.86,
+              0.88,
+              0.91,
+              1.0
+            ],
+            "faces": 2432,
+            "bbox_min": [
+              0.009,
+              -0.0555,
+              -0.024
+            ],
+            "bbox_max": [
+              0.128,
+              0.0555,
+              0.024
+            ]
+          },
+          {
+            "file": "sander_teal_cover.stl",
+            "path": "tools/sander_teal_cover.stl",
+            "material": "mat_fengtan_teal",
+            "rgba": [
+              0.157,
+              0.588,
+              0.596,
+              1.0
+            ],
+            "faces": 324,
+            "bbox_min": [
+              0.015,
+              -0.074,
+              -0.057
+            ],
+            "bbox_max": [
+              0.089,
+              0.074,
+              0.047
+            ]
+          },
+          {
+            "file": "sander_laser_housings.stl",
+            "path": "tools/sander_laser_housings.stl",
+            "material": "mat_arm_clamp_black",
+            "rgba": [
+              0.09,
+              0.095,
+              0.105,
+              1.0
+            ],
+            "faces": 384,
+            "bbox_min": [
+              0.032,
+              -0.107,
+              0.009
+            ],
+            "bbox_max": [
+              0.092,
+              0.107,
+              0.035
+            ]
+          },
+          {
+            "file": "sander_laser_lenses.stl",
+            "path": "tools/sander_laser_lenses.stl",
+            "material": "mat_laser_red",
+            "rgba": [
+              0.95,
+              0.08,
+              0.08,
+              1.0
+            ],
+            "faces": 160,
+            "bbox_min": [
+              0.091,
+              -0.1015,
+              0.0145
+            ],
+            "bbox_max": [
+              0.095,
+              0.1015,
+              0.0295
+            ]
+          }
+        ]
+      },
+      "sander_compliance_carrier": {
+        "parent": "sander_mount",
+        "pos": [
+          0.095,
+          0.0,
+          0.0
+        ],
+        "joint_name": "sander_compliance_joint",
+        "joint_type": "slide",
+        "joint_axis": [
+          -1.0,
+          0.0,
+          0.0
+        ],
+        "joint_range": [
+          -0.005,
+          0.045
+        ],
+        "meshes": [
+          {
+            "file": "sander_carrier_frame.stl",
+            "path": "tools/sander_carrier_frame.stl",
+            "material": "mat_metal_dark_alu",
+            "rgba": [
+              0.22,
+              0.24,
+              0.27,
+              1.0
+            ],
+            "faces": 356,
+            "bbox_min": [
+              0.0,
+              -0.095,
+              -0.043
+            ],
+            "bbox_max": [
+              0.096,
+              0.095,
+              0.043
+            ]
+          },
+          {
+            "file": "sander_carrier_bolts.stl",
+            "path": "tools/sander_carrier_bolts.stl",
+            "material": "mat_metal_stainless",
+            "rgba": [
+              0.78,
+              0.8,
+              0.83,
+              1.0
+            ],
+            "faces": 304,
+            "bbox_min": [
+              -0.004,
+              -0.101,
+              -0.013
+            ],
+            "bbox_max": [
+              0.092,
+              0.101,
+              0.013
+            ]
+          }
+        ]
+      },
+      "sander_gimbal_pitch_link": {
+        "parent": "sander_compliance_carrier",
+        "pos": [
+          0.085,
+          0.0,
+          0.0
+        ],
+        "joint_name": "sander_gimbal_pitch_joint",
+        "joint_type": "hinge",
+        "joint_axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "joint_range": [
+          -0.35,
+          0.35
+        ],
+        "meshes": [
+          {
+            "file": "sander_gimbal_ring.stl",
+            "path": "tools/sander_gimbal_ring.stl",
+            "material": "mat_metal_silver",
+            "rgba": [
+              0.68,
+              0.71,
+              0.75,
+              1.0
+            ],
+            "faces": 672,
+            "bbox_min": [
+              -0.014,
+              -0.084,
+              -0.08
+            ],
+            "bbox_max": [
+              0.014,
+              0.084,
+              0.08
+            ]
+          }
+        ]
+      },
+      "sander_gimbal_yaw_link": {
+        "parent": "sander_gimbal_pitch_link",
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "joint_name": "sander_gimbal_yaw_joint",
+        "joint_type": "hinge",
+        "joint_axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "joint_range": [
+          -0.35,
+          0.35
+        ],
+        "meshes": [
+          {
+            "file": "sander_motor_housing.stl",
+            "path": "tools/sander_motor_housing.stl",
+            "material": "mat_metal_dark_alu",
+            "rgba": [
+              0.22,
+              0.24,
+              0.27,
+              1.0
+            ],
+            "faces": 688,
+            "bbox_min": [
+              -0.024,
+              -0.057,
+              -0.057
+            ],
+            "bbox_max": [
+              0.032,
+              0.057,
+              0.057
+            ]
+          },
+          {
+            "file": "sander_vacuum_shroud.stl",
+            "path": "tools/sander_vacuum_shroud.stl",
+            "material": "mat_fengtan_teal",
+            "rgba": [
+              0.157,
+              0.588,
+              0.596,
+              1.0
+            ],
+            "faces": 1540,
+            "bbox_min": [
+              -0.04085,
+              -0.129,
+              -0.129
+            ],
+            "bbox_max": [
+              0.056,
+              0.129,
+              0.14295
+            ]
+          },
+          {
+            "file": "sander_brush_skirt.stl",
+            "path": "tools/sander_brush_skirt.stl",
+            "material": "mat_brush_black",
+            "rgba": [
+              0.07,
+              0.075,
+              0.085,
+              1.0
+            ],
+            "faces": 1160,
+            "bbox_min": [
+              -0.24501,
+              -0.14094,
+              -0.1285
+            ],
+            "bbox_max": [
+              0.074,
+              0.1285,
+              0.20626
+            ]
+          },
+          {
+            "file": "sander_vacuum_hose_stub.stl",
+            "path": "tools/sander_vacuum_hose_stub.stl",
+            "material": "mat_hose_grey",
+            "rgba": [
+              0.62,
+              0.64,
+              0.67,
+              1.0
+            ],
+            "faces": 5376,
+            "bbox_min": [
+              -0.24052,
+              -0.14888,
+              0.11032
+            ],
+            "bbox_max": [
+              -0.01168,
+              -0.08816,
+              0.20639
+            ]
+          }
+        ]
+      },
+      "sander_disc_link": {
+        "parent": "sander_gimbal_yaw_link",
+        "pos": [
+          0.056,
+          0.0,
+          0.0
+        ],
+        "joint_name": "sander_spin_joint",
+        "joint_type": "hinge",
+        "joint_axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "joint_range": null,
+        "meshes": [
+          {
+            "file": "sander_disc_pad.stl",
+            "path": "tools/sander_disc_pad.stl",
+            "material": "mat_foam_pad",
+            "rgba": [
+              0.2,
+              0.21,
+              0.23,
+              1.0
+            ],
+            "faces": 472,
+            "bbox_min": [
+              -0.024,
+              -0.1125,
+              -0.1125
+            ],
+            "bbox_max": [
+              0.012,
+              0.1125,
+              0.1125
+            ]
+          },
+          {
+            "file": "sander_disc_sandpaper.stl",
+            "path": "tools/sander_disc_sandpaper.stl",
+            "material": "mat_sandpaper",
+            "rgba": [
+              0.78,
+              0.73,
+              0.65,
+              1.0
+            ],
+            "faces": 5568,
+            "bbox_min": [
+              0.012,
+              -0.1125,
+              -0.1125
+            ],
+            "bbox_max": [
+              0.016,
+              0.1125,
+              0.1125
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

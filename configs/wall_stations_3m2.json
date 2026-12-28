@@ -1,0 +1,2438 @@
+[
+  {
+    "station_id": "S000",
+    "mesh": "hognbei001.obj",
+    "axis": "X",
+    "normal_label": "-X",
+    "coord": 4.581,
+    "origin": [
+      4.581,
+      6.0292,
+      0.0
+    ],
+    "normal": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "width_m": 3.55,
+    "full_wall_width_m": 10.65,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": true,
+    "base_yaw_rad": 3.141593
+  },
+  {
+    "station_id": "S001",
+    "mesh": "hognbei006.obj",
+    "axis": "Y",
+    "normal_label": "-Y",
+    "coord": -7.181,
+    "origin": [
+      -40.169,
+      -7.181,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "tangent": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "width_m": 6.75,
+    "full_wall_width_m": 6.75,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": true,
+    "base_yaw_rad": -1.570796
+  },
+  {
+    "station_id": "S002",
+    "mesh": "hognbei002.obj",
+    "axis": "Y",
+    "normal_label": "-Y",
+    "coord": 2.479,
+    "origin": [
+      24.681,
+      2.479,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "tangent": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "width_m": 6.7,
+    "full_wall_width_m": 6.7,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": true,
+    "base_yaw_rad": -1.570796
+  },
+  {
+    "station_id": "S003",
+    "mesh": "hognbei002.obj",
+    "axis": "Y",
+    "normal_label": "+Y",
+    "coord": 13.129,
+    "origin": [
+      31.381,
+      13.129,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "tangent": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "width_m": 6.7,
+    "full_wall_width_m": 6.7,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": true,
+    "base_yaw_rad": 1.570796
+  },
+  {
+    "station_id": "S004",
+    "mesh": "hognbei000.obj",
+    "axis": "X",
+    "normal_label": "-X",
+    "coord": 33.756,
+    "origin": [
+      33.756,
+      22.8542,
+      0.0
+    ],
+    "normal": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "width_m": 6.075,
+    "full_wall_width_m": 6.075,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": true,
+    "base_yaw_rad": 3.141593
+  },
+  {
+    "station_id": "S005",
+    "mesh": "hognbei004.obj",
+    "axis": "Y",
+    "normal_label": "+Y",
+    "coord": 18.179,
+    "origin": [
+      -34.854,
+      18.179,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "tangent": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "width_m": 5.265,
+    "full_wall_width_m": 5.265,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": true,
+    "base_yaw_rad": 1.570796
+  },
+  {
+    "station_id": "S006",
+    "mesh": "hognbei003.obj",
+    "axis": "Y",
+    "normal_label": "+Y",
+    "coord": 13.129,
+    "origin": [
+      -15.769,
+      13.129,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "tangent": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "width_m": 5.25,
+    "full_wall_width_m": 5.25,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": true,
+    "base_yaw_rad": 1.570796
+  },
+  {
+    "station_id": "S007",
+    "mesh": "hognbei003.obj",
+    "axis": "X",
+    "normal_label": "+X",
+    "coord": -9.669,
+    "origin": [
+      -9.669,
+      2.7292,
+      0.0
+    ],
+    "normal": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "width_m": 5.075,
+    "full_wall_width_m": 10.15,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": false,
+    "base_yaw_rad": 0.0
+  },
+  {
+    "station_id": "S008",
+    "mesh": "hognbei003.obj",
+    "axis": "X",
+    "normal_label": "+X",
+    "coord": -9.669,
+    "origin": [
+      -9.669,
+      7.8042,
+      0.0
+    ],
+    "normal": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "width_m": 5.075,
+    "full_wall_width_m": 10.15,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": true,
+    "base_yaw_rad": 0.0
+  },
+  {
+    "station_id": "S009",
+    "mesh": "hognbei003.obj",
+    "axis": "Y",
+    "normal_label": "-Y",
+    "coord": 2.479,
+    "origin": [
+      -14.069,
+      2.479,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "tangent": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "width_m": 5.0,
+    "full_wall_width_m": 5.0,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": true,
+    "base_yaw_rad": -1.570796
+  },
+  {
+    "station_id": "S010",
+    "mesh": "hognbei003.obj",
+    "axis": "Y",
+    "normal_label": "+Y",
+    "coord": 13.129,
+    "origin": [
+      -9.069,
+      13.129,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "tangent": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "width_m": 5.0,
+    "full_wall_width_m": 5.0,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": true,
+    "base_yaw_rad": 1.570796
+  },
+  {
+    "station_id": "S011",
+    "mesh": "hognbei003.obj",
+    "axis": "Y",
+    "normal_label": "+Y",
+    "coord": 13.129,
+    "origin": [
+      -22.3189,
+      13.129,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "tangent": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "width_m": 4.95,
+    "full_wall_width_m": 4.95,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": true,
+    "base_yaw_rad": 1.570796
+  },
+  {
+    "station_id": "S012",
+    "mesh": "hognbei004.obj",
+    "axis": "Y",
+    "normal_label": "-Y",
+    "coord": 18.029,
+    "origin": [
+      -40.269,
+      18.029,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "tangent": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "width_m": 4.925,
+    "full_wall_width_m": 9.849,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": false,
+    "base_yaw_rad": -1.570796
+  },
+  {
+    "station_id": "S013",
+    "mesh": "hognbei004.obj",
+    "axis": "Y",
+    "normal_label": "-Y",
+    "coord": 18.029,
+    "origin": [
+      -35.3445,
+      18.029,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "tangent": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "width_m": 4.925,
+    "full_wall_width_m": 9.849,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": true,
+    "base_yaw_rad": -1.570796
+  },
+  {
+    "station_id": "S014",
+    "mesh": "hognbei001.obj",
+    "axis": "Y",
+    "normal_label": "-Y",
+    "coord": 2.479,
+    "origin": [
+      13.081,
+      2.479,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "tangent": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "width_m": 4.9,
+    "full_wall_width_m": 9.8,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": false,
+    "base_yaw_rad": -1.570796
+  },
+  {
+    "station_id": "S015",
+    "mesh": "hognbei001.obj",
+    "axis": "Y",
+    "normal_label": "-Y",
+    "coord": 2.479,
+    "origin": [
+      17.981,
+      2.479,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "tangent": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "width_m": 4.9,
+    "full_wall_width_m": 9.8,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": true,
+    "base_yaw_rad": -1.570796
+  },
+  {
+    "station_id": "S016",
+    "mesh": "hognbei001.obj",
+    "axis": "Y",
+    "normal_label": "+Y",
+    "coord": 13.129,
+    "origin": [
+      22.881,
+      13.129,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "tangent": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "width_m": 4.9,
+    "full_wall_width_m": 9.8,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": false,
+    "base_yaw_rad": 1.570796
+  },
+  {
+    "station_id": "S017",
+    "mesh": "hognbei001.obj",
+    "axis": "Y",
+    "normal_label": "+Y",
+    "coord": 13.129,
+    "origin": [
+      17.981,
+      13.129,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "tangent": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "width_m": 4.9,
+    "full_wall_width_m": 9.8,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": true,
+    "base_yaw_rad": 1.570796
+  },
+  {
+    "station_id": "S018",
+    "mesh": "hognbei003.obj",
+    "axis": "X",
+    "normal_label": "-X",
+    "coord": -10.369,
+    "origin": [
+      -10.369,
+      11.0292,
+      0.0
+    ],
+    "normal": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "width_m": 4.75,
+    "full_wall_width_m": 4.75,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": true,
+    "base_yaw_rad": 3.141593
+  },
+  {
+    "station_id": "S019",
+    "mesh": "hognbei005.obj",
+    "axis": "X",
+    "normal_label": "+X",
+    "coord": 37.431,
+    "origin": [
+      37.431,
+      -14.2752,
+      0.0
+    ],
+    "normal": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "width_m": 4.468,
+    "full_wall_width_m": 13.405,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": false,
+    "base_yaw_rad": 0.0
+  },
+  {
+    "station_id": "S020",
+    "mesh": "hognbei005.obj",
+    "axis": "X",
+    "normal_label": "+X",
+    "coord": 37.431,
+    "origin": [
+      37.431,
+      -5.3383,
+      0.0
+    ],
+    "normal": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "width_m": 4.468,
+    "full_wall_width_m": 13.405,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": true,
+    "base_yaw_rad": 0.0
+  },
+  {
+    "station_id": "S021",
+    "mesh": "hognbei004.obj",
+    "axis": "Y",
+    "normal_label": "+Y",
+    "coord": 18.179,
+    "origin": [
+      -30.269,
+      18.179,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "tangent": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "width_m": 4.435,
+    "full_wall_width_m": 4.435,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": true,
+    "base_yaw_rad": 1.570796
+  },
+  {
+    "station_id": "S022",
+    "mesh": "hognbei005.obj",
+    "axis": "X",
+    "normal_label": "+X",
+    "coord": 30.046,
+    "origin": [
+      30.046,
+      -14.2752,
+      0.0
+    ],
+    "normal": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "width_m": 4.418,
+    "full_wall_width_m": 13.255,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": false,
+    "base_yaw_rad": 0.0
+  },
+  {
+    "station_id": "S023",
+    "mesh": "hognbei005.obj",
+    "axis": "X",
+    "normal_label": "+X",
+    "coord": 30.046,
+    "origin": [
+      30.046,
+      -5.4383,
+      0.0
+    ],
+    "normal": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "width_m": 4.418,
+    "full_wall_width_m": 13.255,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": true,
+    "base_yaw_rad": 0.0
+  },
+  {
+    "station_id": "S024",
+    "mesh": "hognbei005.obj",
+    "axis": "X",
+    "normal_label": "-X",
+    "coord": 37.281,
+    "origin": [
+      37.281,
+      -1.0198,
+      0.0
+    ],
+    "normal": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "width_m": 4.418,
+    "full_wall_width_m": 13.255,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": false,
+    "base_yaw_rad": 3.141593
+  },
+  {
+    "station_id": "S025",
+    "mesh": "hognbei005.obj",
+    "axis": "X",
+    "normal_label": "-X",
+    "coord": 37.281,
+    "origin": [
+      37.281,
+      -9.8568,
+      0.0
+    ],
+    "normal": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "width_m": 4.418,
+    "full_wall_width_m": 13.255,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": true,
+    "base_yaw_rad": 3.141593
+  },
+  {
+    "station_id": "S026",
+    "mesh": "hognbei000.obj",
+    "axis": "X",
+    "normal_label": "+X",
+    "coord": 17.272,
+    "origin": [
+      17.272,
+      16.7792,
+      0.0
+    ],
+    "normal": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "width_m": 4.373,
+    "full_wall_width_m": 13.12,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": false,
+    "base_yaw_rad": 0.0
+  },
+  {
+    "station_id": "S027",
+    "mesh": "hognbei000.obj",
+    "axis": "X",
+    "normal_label": "+X",
+    "coord": 17.272,
+    "origin": [
+      17.272,
+      25.5261,
+      0.0
+    ],
+    "normal": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "width_m": 4.373,
+    "full_wall_width_m": 13.12,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": true,
+    "base_yaw_rad": 0.0
+  },
+  {
+    "station_id": "S028",
+    "mesh": "hognbei000.obj",
+    "axis": "X",
+    "normal_label": "+X",
+    "coord": 33.906,
+    "origin": [
+      33.906,
+      16.7792,
+      0.0
+    ],
+    "normal": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "width_m": 4.327,
+    "full_wall_width_m": 8.654,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": false,
+    "base_yaw_rad": 0.0
+  },
+  {
+    "station_id": "S029",
+    "mesh": "hognbei000.obj",
+    "axis": "X",
+    "normal_label": "+X",
+    "coord": 33.906,
+    "origin": [
+      33.906,
+      21.1062,
+      0.0
+    ],
+    "normal": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "width_m": 4.327,
+    "full_wall_width_m": 8.654,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": true,
+    "base_yaw_rad": 0.0
+  },
+  {
+    "station_id": "S030",
+    "mesh": "hognbei001.obj",
+    "axis": "Y",
+    "normal_label": "+Y",
+    "coord": 13.129,
+    "origin": [
+      8.8806,
+      13.129,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "tangent": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "width_m": 4.3,
+    "full_wall_width_m": 4.3,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": true,
+    "base_yaw_rad": 1.570796
+  },
+  {
+    "station_id": "S031",
+    "mesh": "hognbei001.obj",
+    "axis": "X",
+    "normal_label": "+X",
+    "coord": 19.231,
+    "origin": [
+      19.231,
+      7.0542,
+      0.0
+    ],
+    "normal": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "width_m": 4.275,
+    "full_wall_width_m": 8.55,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": true,
+    "base_yaw_rad": 0.0
+  },
+  {
+    "station_id": "S032",
+    "mesh": "hognbei000.obj",
+    "axis": "X",
+    "normal_label": "-X",
+    "coord": 33.756,
+    "origin": [
+      33.756,
+      29.8814,
+      0.0
+    ],
+    "normal": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "width_m": 4.248,
+    "full_wall_width_m": 4.248,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": true,
+    "base_yaw_rad": 3.141593
+  },
+  {
+    "station_id": "S033",
+    "mesh": "hognbei000.obj",
+    "axis": "X",
+    "normal_label": "+X",
+    "coord": 33.906,
+    "origin": [
+      33.906,
+      25.6332,
+      0.0
+    ],
+    "normal": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "width_m": 4.248,
+    "full_wall_width_m": 4.248,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": true,
+    "base_yaw_rad": 0.0
+  },
+  {
+    "station_id": "S034",
+    "mesh": "hognbei004.obj",
+    "axis": "X",
+    "normal_label": "-X",
+    "coord": 4.623,
+    "origin": [
+      4.623,
+      29.3377,
+      0.0
+    ],
+    "normal": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "width_m": 4.236,
+    "full_wall_width_m": 12.709,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": false,
+    "base_yaw_rad": 3.141593
+  },
+  {
+    "station_id": "S035",
+    "mesh": "hognbei004.obj",
+    "axis": "X",
+    "normal_label": "-X",
+    "coord": 4.623,
+    "origin": [
+      4.623,
+      20.8653,
+      0.0
+    ],
+    "normal": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "width_m": 4.236,
+    "full_wall_width_m": 12.709,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": true,
+    "base_yaw_rad": 3.141593
+  },
+  {
+    "station_id": "S036",
+    "mesh": "hognbei005.obj",
+    "axis": "X",
+    "normal_label": "-X",
+    "coord": 29.896,
+    "origin": [
+      29.896,
+      -1.7708,
+      0.0
+    ],
+    "normal": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "width_m": 4.168,
+    "full_wall_width_m": 12.504,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": false,
+    "base_yaw_rad": 3.141593
+  },
+  {
+    "station_id": "S037",
+    "mesh": "hognbei005.obj",
+    "axis": "X",
+    "normal_label": "-X",
+    "coord": 29.896,
+    "origin": [
+      29.896,
+      -10.1071,
+      0.0
+    ],
+    "normal": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "width_m": 4.168,
+    "full_wall_width_m": 12.504,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": true,
+    "base_yaw_rad": 3.141593
+  },
+  {
+    "station_id": "S038",
+    "mesh": "hognbei002.obj",
+    "axis": "Y",
+    "normal_label": "+Y",
+    "coord": 13.129,
+    "origin": [
+      37.375,
+      13.129,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "tangent": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "width_m": 4.144,
+    "full_wall_width_m": 4.144,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": true,
+    "base_yaw_rad": 1.570796
+  },
+  {
+    "station_id": "S039",
+    "mesh": "hognbei001.obj",
+    "axis": "Y",
+    "normal_label": "-Y",
+    "coord": 2.479,
+    "origin": [
+      4.581,
+      2.479,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "tangent": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "width_m": 4.1,
+    "full_wall_width_m": 4.1,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": true,
+    "base_yaw_rad": -1.570796
+  },
+  {
+    "station_id": "S040",
+    "mesh": "hognbei004.obj",
+    "axis": "Y",
+    "normal_label": "-Y",
+    "coord": 28.329,
+    "origin": [
+      -3.727,
+      28.329,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "tangent": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "width_m": 4.0,
+    "full_wall_width_m": 8.0,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": false,
+    "base_yaw_rad": -1.570796
+  },
+  {
+    "station_id": "S041",
+    "mesh": "hognbei004.obj",
+    "axis": "Y",
+    "normal_label": "-Y",
+    "coord": 28.329,
+    "origin": [
+      0.273,
+      28.329,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "tangent": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "width_m": 4.0,
+    "full_wall_width_m": 8.0,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": true,
+    "base_yaw_rad": -1.570796
+  },
+  {
+    "station_id": "S042",
+    "mesh": "hognbei004.obj",
+    "axis": "X",
+    "normal_label": "+X",
+    "coord": -4.227,
+    "origin": [
+      -4.227,
+      21.1782,
+      0.0
+    ],
+    "normal": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "width_m": 3.926,
+    "full_wall_width_m": 7.851,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": false,
+    "base_yaw_rad": 0.0
+  },
+  {
+    "station_id": "S043",
+    "mesh": "hognbei004.obj",
+    "axis": "X",
+    "normal_label": "+X",
+    "coord": -4.227,
+    "origin": [
+      -4.227,
+      25.1037,
+      0.0
+    ],
+    "normal": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "width_m": 3.926,
+    "full_wall_width_m": 7.851,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": true,
+    "base_yaw_rad": 0.0
+  },
+  {
+    "station_id": "S044",
+    "mesh": "hognbei004.obj",
+    "axis": "X",
+    "normal_label": "-X",
+    "coord": -4.327,
+    "origin": [
+      -4.327,
+      28.9292,
+      0.0
+    ],
+    "normal": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "width_m": 3.876,
+    "full_wall_width_m": 7.751,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": false,
+    "base_yaw_rad": 3.141593
+  },
+  {
+    "station_id": "S045",
+    "mesh": "hognbei004.obj",
+    "axis": "X",
+    "normal_label": "-X",
+    "coord": -4.327,
+    "origin": [
+      -4.327,
+      25.0537,
+      0.0
+    ],
+    "normal": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "width_m": 3.876,
+    "full_wall_width_m": 7.751,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": true,
+    "base_yaw_rad": 3.141593
+  },
+  {
+    "station_id": "S046",
+    "mesh": "hognbei003.obj",
+    "axis": "Y",
+    "normal_label": "-Y",
+    "coord": 2.479,
+    "origin": [
+      -27.269,
+      2.479,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "tangent": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "width_m": 3.833,
+    "full_wall_width_m": 11.5,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": false,
+    "base_yaw_rad": -1.570796
+  },
+  {
+    "station_id": "S047",
+    "mesh": "hognbei003.obj",
+    "axis": "Y",
+    "normal_label": "-Y",
+    "coord": 2.479,
+    "origin": [
+      -19.6023,
+      2.479,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "tangent": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "width_m": 3.833,
+    "full_wall_width_m": 11.5,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": true,
+    "base_yaw_rad": -1.570796
+  },
+  {
+    "station_id": "S048",
+    "mesh": "hognbei000.obj",
+    "axis": "Y",
+    "normal_label": "+Y",
+    "coord": 16.779,
+    "origin": [
+      38.743,
+      16.779,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "tangent": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "width_m": 3.687,
+    "full_wall_width_m": 3.687,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": true,
+    "base_yaw_rad": 1.570796
+  },
+  {
+    "station_id": "S049",
+    "mesh": "hognbei002.obj",
+    "axis": "Y",
+    "normal_label": "-Y",
+    "coord": 2.479,
+    "origin": [
+      33.231,
+      2.479,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "tangent": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "width_m": 3.675,
+    "full_wall_width_m": 7.35,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": false,
+    "base_yaw_rad": -1.570796
+  },
+  {
+    "station_id": "S050",
+    "mesh": "hognbei002.obj",
+    "axis": "Y",
+    "normal_label": "-Y",
+    "coord": 2.479,
+    "origin": [
+      36.906,
+      2.479,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "tangent": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "width_m": 3.675,
+    "full_wall_width_m": 7.35,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": true,
+    "base_yaw_rad": -1.570796
+  },
+  {
+    "station_id": "S051",
+    "mesh": "hognbei000.obj",
+    "axis": "X",
+    "normal_label": "-X",
+    "coord": 16.622,
+    "origin": [
+      16.622,
+      27.6272,
+      0.0
+    ],
+    "normal": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "width_m": 3.666,
+    "full_wall_width_m": 10.998,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": false,
+    "base_yaw_rad": 3.141593
+  },
+  {
+    "station_id": "S052",
+    "mesh": "hognbei000.obj",
+    "axis": "X",
+    "normal_label": "-X",
+    "coord": 16.622,
+    "origin": [
+      16.622,
+      20.2952,
+      0.0
+    ],
+    "normal": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "width_m": 3.666,
+    "full_wall_width_m": 10.998,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": true,
+    "base_yaw_rad": 3.141593
+  },
+  {
+    "station_id": "S053",
+    "mesh": "hognbei004.obj",
+    "axis": "X",
+    "normal_label": "+X",
+    "coord": 5.273,
+    "origin": [
+      5.273,
+      16.6292,
+      0.0
+    ],
+    "normal": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "width_m": 3.666,
+    "full_wall_width_m": 10.998,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": false,
+    "base_yaw_rad": 0.0
+  },
+  {
+    "station_id": "S054",
+    "mesh": "hognbei004.obj",
+    "axis": "X",
+    "normal_label": "+X",
+    "coord": 5.273,
+    "origin": [
+      5.273,
+      23.9612,
+      0.0
+    ],
+    "normal": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "width_m": 3.666,
+    "full_wall_width_m": 10.998,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": true,
+    "base_yaw_rad": 0.0
+  },
+  {
+    "station_id": "S055",
+    "mesh": "hognbei001.obj",
+    "axis": "Y",
+    "normal_label": "+Y",
+    "coord": 6.179,
+    "origin": [
+      22.881,
+      6.179,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "tangent": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "width_m": 3.65,
+    "full_wall_width_m": 3.65,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": true,
+    "base_yaw_rad": 1.570796
+  },
+  {
+    "station_id": "S056",
+    "mesh": "hognbei001.obj",
+    "axis": "X",
+    "normal_label": "-X",
+    "coord": 4.581,
+    "origin": [
+      4.581,
+      13.1292,
+      0.0
+    ],
+    "normal": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "width_m": 3.55,
+    "full_wall_width_m": 10.65,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": false,
+    "base_yaw_rad": 3.141593
+  },
+  {
+    "station_id": "S057",
+    "mesh": "hognbei004.obj",
+    "axis": "Y",
+    "normal_label": "-Y",
+    "coord": 16.629,
+    "origin": [
+      1.723,
+      16.629,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "tangent": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "width_m": 3.55,
+    "full_wall_width_m": 3.55,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": true,
+    "base_yaw_rad": -1.570796
+  },
+  {
+    "station_id": "S058",
+    "mesh": "hognbei006.obj",
+    "axis": "Y",
+    "normal_label": "+Y",
+    "coord": -7.031,
+    "origin": [
+      -33.269,
+      -7.031,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "tangent": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "width_m": 3.525,
+    "full_wall_width_m": 7.05,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": false,
+    "base_yaw_rad": 1.570796
+  },
+  {
+    "station_id": "S059",
+    "mesh": "hognbei006.obj",
+    "axis": "Y",
+    "normal_label": "+Y",
+    "coord": -7.031,
+    "origin": [
+      -36.794,
+      -7.031,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "tangent": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "width_m": 3.525,
+    "full_wall_width_m": 7.05,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": true,
+    "base_yaw_rad": 1.570796
+  },
+  {
+    "station_id": "S060",
+    "mesh": "hognbei000.obj",
+    "axis": "X",
+    "normal_label": "-X",
+    "coord": 30.081,
+    "origin": [
+      30.081,
+      29.8862,
+      0.0
+    ],
+    "normal": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "width_m": 3.516,
+    "full_wall_width_m": 7.032,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": false,
+    "base_yaw_rad": 3.141593
+  },
+  {
+    "station_id": "S061",
+    "mesh": "hognbei000.obj",
+    "axis": "X",
+    "normal_label": "-X",
+    "coord": 30.081,
+    "origin": [
+      30.081,
+      26.3702,
+      0.0
+    ],
+    "normal": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "width_m": 3.516,
+    "full_wall_width_m": 7.032,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": true,
+    "base_yaw_rad": 3.141593
+  },
+  {
+    "station_id": "S062",
+    "mesh": "hognbei003.obj",
+    "axis": "Y",
+    "normal_label": "+Y",
+    "coord": 6.279,
+    "origin": [
+      -10.369,
+      6.279,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "tangent": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "width_m": 3.5,
+    "full_wall_width_m": 3.5,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": true,
+    "base_yaw_rad": 1.570796
+  },
+  {
+    "station_id": "S063",
+    "mesh": "hognbei003.obj",
+    "axis": "Y",
+    "normal_label": "-Y",
+    "coord": 11.029,
+    "origin": [
+      -13.869,
+      11.029,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "tangent": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "width_m": 3.5,
+    "full_wall_width_m": 3.5,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": true,
+    "base_yaw_rad": -1.570796
+  },
+  {
+    "station_id": "S064",
+    "mesh": "hognbei001.obj",
+    "axis": "Y",
+    "normal_label": "-Y",
+    "coord": 11.329,
+    "origin": [
+      19.231,
+      11.329,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "tangent": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "width_m": 3.45,
+    "full_wall_width_m": 3.45,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": true,
+    "base_yaw_rad": -1.570796
+  },
+  {
+    "station_id": "S065",
+    "mesh": "hognbei006.obj",
+    "axis": "Y",
+    "normal_label": "-Y",
+    "coord": 5.429,
+    "origin": [
+      -40.753,
+      5.429,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "tangent": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "width_m": 3.445,
+    "full_wall_width_m": 10.334,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": false,
+    "base_yaw_rad": -1.570796
+  },
+  {
+    "station_id": "S066",
+    "mesh": "hognbei006.obj",
+    "axis": "Y",
+    "normal_label": "-Y",
+    "coord": 5.429,
+    "origin": [
+      -33.8636,
+      5.429,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "tangent": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "width_m": 3.445,
+    "full_wall_width_m": 10.334,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": true,
+    "base_yaw_rad": -1.570796
+  },
+  {
+    "station_id": "S067",
+    "mesh": "hognbei006.obj",
+    "axis": "Y",
+    "normal_label": "+Y",
+    "coord": 5.579,
+    "origin": [
+      -30.419,
+      5.579,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "tangent": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "width_m": 3.445,
+    "full_wall_width_m": 10.334,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": false,
+    "base_yaw_rad": 1.570796
+  },
+  {
+    "station_id": "S068",
+    "mesh": "hognbei006.obj",
+    "axis": "Y",
+    "normal_label": "+Y",
+    "coord": 5.579,
+    "origin": [
+      -37.3083,
+      5.579,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "tangent": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "width_m": 3.445,
+    "full_wall_width_m": 10.334,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": true,
+    "base_yaw_rad": 1.570796
+  },
+  {
+    "station_id": "S069",
+    "mesh": "hognbei000.obj",
+    "axis": "X",
+    "normal_label": "+X",
+    "coord": 30.231,
+    "origin": [
+      30.231,
+      23.0042,
+      0.0
+    ],
+    "normal": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "width_m": 3.441,
+    "full_wall_width_m": 6.882,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": false,
+    "base_yaw_rad": 0.0
+  },
+  {
+    "station_id": "S070",
+    "mesh": "hognbei000.obj",
+    "axis": "X",
+    "normal_label": "+X",
+    "coord": 30.231,
+    "origin": [
+      30.231,
+      26.4452,
+      0.0
+    ],
+    "normal": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "width_m": 3.441,
+    "full_wall_width_m": 6.882,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": true,
+    "base_yaw_rad": 0.0
+  },
+  {
+    "station_id": "S071",
+    "mesh": "hognbei005.obj",
+    "axis": "Y",
+    "normal_label": "-Y",
+    "coord": -1.77,
+    "origin": [
+      3.976,
+      -1.77,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "tangent": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "width_m": 3.33,
+    "full_wall_width_m": 3.33,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": true,
+    "base_yaw_rad": -1.570796
+  },
+  {
+    "station_id": "S072",
+    "mesh": "hognbei000.obj",
+    "axis": "Y",
+    "normal_label": "-Y",
+    "coord": 16.629,
+    "origin": [
+      35.056,
+      16.629,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "tangent": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "width_m": 3.121,
+    "full_wall_width_m": 3.121,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": true,
+    "base_yaw_rad": -1.570796
+  },
+  {
+    "station_id": "S073",
+    "mesh": "hognbei001.obj",
+    "axis": "Y",
+    "normal_label": "-Y",
+    "coord": 12.829,
+    "origin": [
+      5.931,
+      12.829,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "tangent": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "width_m": 2.95,
+    "full_wall_width_m": 2.95,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": true,
+    "base_yaw_rad": -1.570796
+  },
+  {
+    "station_id": "S074",
+    "mesh": "hognbei004.obj",
+    "axis": "Y",
+    "normal_label": "+Y",
+    "coord": 16.779,
+    "origin": [
+      4.623,
+      16.779,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "tangent": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "width_m": 2.9,
+    "full_wall_width_m": 2.9,
+    "height_m": 3.148,
+    "is_left_corner": true,
+    "is_right_corner": true,
+    "base_yaw_rad": 1.570796
+  },
+  {
+    "station_id": "S075",
+    "mesh": "hognbei005.obj",
+    "axis": "X",
+    "normal_label": "+X",
+    "coord": 37.431,
+    "origin": [
+      37.431,
+      -9.8068,
+      0.0
+    ],
+    "normal": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "width_m": 4.468,
+    "full_wall_width_m": 13.405,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": false,
+    "base_yaw_rad": 0.0
+  },
+  {
+    "station_id": "S076",
+    "mesh": "hognbei005.obj",
+    "axis": "X",
+    "normal_label": "+X",
+    "coord": 30.046,
+    "origin": [
+      30.046,
+      -9.8568,
+      0.0
+    ],
+    "normal": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "width_m": 4.418,
+    "full_wall_width_m": 13.255,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": false,
+    "base_yaw_rad": 0.0
+  },
+  {
+    "station_id": "S077",
+    "mesh": "hognbei005.obj",
+    "axis": "X",
+    "normal_label": "-X",
+    "coord": 37.281,
+    "origin": [
+      37.281,
+      -5.4383,
+      0.0
+    ],
+    "normal": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "width_m": 4.418,
+    "full_wall_width_m": 13.255,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": false,
+    "base_yaw_rad": 3.141593
+  },
+  {
+    "station_id": "S078",
+    "mesh": "hognbei000.obj",
+    "axis": "X",
+    "normal_label": "+X",
+    "coord": 17.272,
+    "origin": [
+      17.272,
+      21.1526,
+      0.0
+    ],
+    "normal": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "width_m": 4.373,
+    "full_wall_width_m": 13.12,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": false,
+    "base_yaw_rad": 0.0
+  },
+  {
+    "station_id": "S079",
+    "mesh": "hognbei004.obj",
+    "axis": "X",
+    "normal_label": "-X",
+    "coord": 4.623,
+    "origin": [
+      4.623,
+      25.1015,
+      0.0
+    ],
+    "normal": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "width_m": 4.236,
+    "full_wall_width_m": 12.709,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": false,
+    "base_yaw_rad": 3.141593
+  },
+  {
+    "station_id": "S080",
+    "mesh": "hognbei005.obj",
+    "axis": "X",
+    "normal_label": "-X",
+    "coord": 29.896,
+    "origin": [
+      29.896,
+      -5.939,
+      0.0
+    ],
+    "normal": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "width_m": 4.168,
+    "full_wall_width_m": 12.504,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": false,
+    "base_yaw_rad": 3.141593
+  },
+  {
+    "station_id": "S081",
+    "mesh": "hognbei003.obj",
+    "axis": "Y",
+    "normal_label": "-Y",
+    "coord": 2.479,
+    "origin": [
+      -23.4356,
+      2.479,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "tangent": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "width_m": 3.833,
+    "full_wall_width_m": 11.5,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": false,
+    "base_yaw_rad": -1.570796
+  },
+  {
+    "station_id": "S082",
+    "mesh": "hognbei000.obj",
+    "axis": "X",
+    "normal_label": "-X",
+    "coord": 16.622,
+    "origin": [
+      16.622,
+      23.9612,
+      0.0
+    ],
+    "normal": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "width_m": 3.666,
+    "full_wall_width_m": 10.998,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": false,
+    "base_yaw_rad": 3.141593
+  },
+  {
+    "station_id": "S083",
+    "mesh": "hognbei004.obj",
+    "axis": "X",
+    "normal_label": "+X",
+    "coord": 5.273,
+    "origin": [
+      5.273,
+      20.2952,
+      0.0
+    ],
+    "normal": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "width_m": 3.666,
+    "full_wall_width_m": 10.998,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": false,
+    "base_yaw_rad": 0.0
+  },
+  {
+    "station_id": "S084",
+    "mesh": "hognbei001.obj",
+    "axis": "X",
+    "normal_label": "-X",
+    "coord": 4.581,
+    "origin": [
+      4.581,
+      9.5792,
+      0.0
+    ],
+    "normal": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "tangent": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "width_m": 3.55,
+    "full_wall_width_m": 10.65,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": false,
+    "base_yaw_rad": 3.141593
+  },
+  {
+    "station_id": "S085",
+    "mesh": "hognbei006.obj",
+    "axis": "Y",
+    "normal_label": "-Y",
+    "coord": 5.429,
+    "origin": [
+      -37.3083,
+      5.429,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "tangent": [
+      1.0,
+      0.0,
+      -0.0
+    ],
+    "width_m": 3.445,
+    "full_wall_width_m": 10.334,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": false,
+    "base_yaw_rad": -1.570796
+  },
+  {
+    "station_id": "S086",
+    "mesh": "hognbei006.obj",
+    "axis": "Y",
+    "normal_label": "+Y",
+    "coord": 5.579,
+    "origin": [
+      -33.8636,
+      5.579,
+      0.0
+    ],
+    "normal": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "tangent": [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    "width_m": 3.445,
+    "full_wall_width_m": 10.334,
+    "height_m": 3.148,
+    "is_left_corner": false,
+    "is_right_corner": false,
+    "base_yaw_rad": 1.570796
+  }
+]

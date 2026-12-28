@@ -1,0 +1,205 @@
+<mujoco model="fengtan_p320_sander">
+
+  <compiler angle="radian" meshdir="meshes" autolimits="true"/>
+
+  <option timestep="0.002" integrator="implicitfast" iterations="50" tolerance="1e-8"/>
+
+  <statistic center="0.3 0.0 1.8" extent="4.2"/>
+
+  <default>
+    <default class="visual">
+      <geom group="2" contype="0" conaffinity="0" density="0"/>
+    </default>
+    <default class="collision">
+      <geom group="3" contype="1" conaffinity="1" solref="0.02 1" solimp="0.9 0.95 0.001 0.5 2"/>
+    </default>
+    <default class="arm_joint">
+      <joint type="hinge" armature="0.08" frictionloss="1.2"/>
+    </default>
+  </default>
+
+  <include file="includes/fengtan_materials.xml"/>
+
+  <asset>
+    <mesh name="arm_base_body" file="arm/arm_base_body.stl"/>
+    <mesh name="arm_base_connectors" file="arm/arm_base_connectors.stl"/>
+    <mesh name="arm_base_hardware" file="arm/arm_base_hardware.stl"/>
+    <mesh name="arm_base_ring" file="arm/arm_base_ring.stl"/>
+    <mesh name="arm_link1_body" file="arm/arm_link1_body.stl"/>
+    <mesh name="arm_link1_ring" file="arm/arm_link1_ring.stl"/>
+    <mesh name="arm_link2_body" file="arm/arm_link2_body.stl"/>
+    <mesh name="arm_link2_clamps" file="arm/arm_link2_clamps.stl"/>
+    <mesh name="arm_link2_ring" file="arm/arm_link2_ring.stl"/>
+    <mesh name="arm_link2_sleeve" file="arm/arm_link2_sleeve.stl"/>
+    <mesh name="arm_link3_body" file="arm/arm_link3_body.stl"/>
+    <mesh name="arm_link3_clamps" file="arm/arm_link3_clamps.stl"/>
+    <mesh name="arm_link3_ring" file="arm/arm_link3_ring.stl"/>
+    <mesh name="arm_link3_sleeve" file="arm/arm_link3_sleeve.stl"/>
+    <mesh name="arm_link4_body" file="arm/arm_link4_body.stl"/>
+    <mesh name="arm_link4_ring" file="arm/arm_link4_ring.stl"/>
+    <mesh name="arm_link5_body" file="arm/arm_link5_body.stl"/>
+    <mesh name="arm_link5_ring" file="arm/arm_link5_ring.stl"/>
+    <mesh name="arm_link6_body" file="arm/arm_link6_body.stl"/>
+    <mesh name="arm_link6_flange" file="arm/arm_link6_flange.stl"/>
+    <mesh name="arm_link6_hardware" file="arm/arm_link6_hardware.stl"/>
+    <mesh name="arm_link6_led" file="arm/arm_link6_led.stl"/>
+    <mesh name="bellows_s1_p1" file="lift/bellows_s1_p1.stl"/>
+    <mesh name="bellows_s1_p2" file="lift/bellows_s1_p2.stl"/>
+    <mesh name="bellows_s1_p3" file="lift/bellows_s1_p3.stl"/>
+    <mesh name="bellows_s1_p4" file="lift/bellows_s1_p4.stl"/>
+    <mesh name="bellows_s2_p1" file="lift/bellows_s2_p1.stl"/>
+    <mesh name="bellows_s2_p2" file="lift/bellows_s2_p2.stl"/>
+    <mesh name="bellows_s2_p3" file="lift/bellows_s2_p3.stl"/>
+    <mesh name="bellows_s2_p4" file="lift/bellows_s2_p4.stl"/>
+    <mesh name="chassis_beacon_base_dark" file="chassis/chassis_beacon_base_dark.stl"/>
+    <mesh name="chassis_beacon_green" file="chassis/chassis_beacon_green.stl"/>
+    <mesh name="chassis_beacon_red" file="chassis/chassis_beacon_red.stl"/>
+    <mesh name="chassis_beacon_yellow" file="chassis/chassis_beacon_yellow.stl"/>
+    <mesh name="chassis_bumper_rubber" file="chassis/chassis_bumper_rubber.stl"/>
+    <mesh name="chassis_comms_dome_white" file="chassis/chassis_comms_dome_white.stl"/>
+    <mesh name="chassis_control_panel_dark" file="chassis/chassis_control_panel_dark.stl"/>
+    <mesh name="chassis_ctrl_btn_green" file="chassis/chassis_ctrl_btn_green.stl"/>
+    <mesh name="chassis_ctrl_btn_red" file="chassis/chassis_ctrl_btn_red.stl"/>
+    <mesh name="chassis_ctrl_key_metal" file="chassis/chassis_ctrl_key_metal.stl"/>
+    <mesh name="chassis_door_hardware_metal" file="chassis/chassis_door_hardware_metal.stl"/>
+    <mesh name="chassis_frame_steel" file="chassis/chassis_frame_steel.stl"/>
+    <mesh name="chassis_hoses_rubber" file="chassis/chassis_hoses_rubber.stl"/>
+    <mesh name="chassis_louver_accent_metal" file="chassis/chassis_louver_accent_metal.stl"/>
+    <mesh name="chassis_pump_body_metal" file="chassis/chassis_pump_body_metal.stl"/>
+    <mesh name="chassis_rear_doors_teal" file="chassis/chassis_rear_doors_teal.stl"/>
+    <mesh name="chassis_sensors_housing_dark" file="chassis/chassis_sensors_housing_dark.stl"/>
+    <mesh name="chassis_sensors_lens_glass" file="chassis/chassis_sensors_lens_glass.stl"/>
+    <mesh name="chassis_shell_teal" file="chassis/chassis_shell_teal.stl"/>
+    <mesh name="chassis_tank_60l_white" file="chassis/chassis_tank_60l_white.stl"/>
+    <mesh name="chassis_trim_dark_teal" file="chassis/chassis_trim_dark_teal.stl"/>
+    <mesh name="mast_fixed_dragchain_dark" file="lift/mast_fixed_dragchain_dark.stl"/>
+    <mesh name="mast_fixed_frame_dark" file="lift/mast_fixed_frame_dark.stl"/>
+    <mesh name="mast_fixed_gussets_teal" file="lift/mast_fixed_gussets_teal.stl"/>
+    <mesh name="mast_fixed_rails_metal" file="lift/mast_fixed_rails_metal.stl"/>
+    <mesh name="mast_s1_frame_dark" file="lift/mast_s1_frame_dark.stl"/>
+    <mesh name="mast_s1_rails_metal" file="lift/mast_s1_rails_metal.stl"/>
+    <mesh name="mast_s2_bracket_teal" file="lift/mast_s2_bracket_teal.stl"/>
+    <mesh name="mast_s2_flange_metal" file="lift/mast_s2_flange_metal.stl"/>
+    <mesh name="mast_s2_frame_dark" file="lift/mast_s2_frame_dark.stl"/>
+    <mesh name="sander_base_flange" file="tools/sander_base_flange.stl"/>
+    <mesh name="sander_brush_skirt" file="tools/sander_brush_skirt.stl"/>
+    <mesh name="sander_carrier_bolts" file="tools/sander_carrier_bolts.stl"/>
+    <mesh name="sander_carrier_frame" file="tools/sander_carrier_frame.stl"/>
+    <mesh name="sander_disc_pad" file="tools/sander_disc_pad.stl"/>
+    <mesh name="sander_disc_sandpaper" file="tools/sander_disc_sandpaper.stl"/>
+    <mesh name="sander_gimbal_ring" file="tools/sander_gimbal_ring.stl"/>
+    <mesh name="sander_guide_rods" file="tools/sander_guide_rods.stl"/>
+    <mesh name="sander_laser_housings" file="tools/sander_laser_housings.stl"/>
+    <mesh name="sander_laser_lenses" file="tools/sander_laser_lenses.stl"/>
+    <mesh name="sander_motor_housing" file="tools/sander_motor_housing.stl"/>
+    <mesh name="sander_teal_cover" file="tools/sander_teal_cover.stl"/>
+    <mesh name="sander_vacuum_hose_stub" file="tools/sander_vacuum_hose_stub.stl"/>
+    <mesh name="sander_vacuum_shroud" file="tools/sander_vacuum_shroud.stl"/>
+    <mesh name="swerve_fork_metal" file="chassis/swerve_fork_metal.stl"/>
+    <mesh name="swerve_fork_motor_dark" file="chassis/swerve_fork_motor_dark.stl"/>
+    <mesh name="swerve_rim_metal" file="chassis/swerve_rim_metal.stl"/>
+    <mesh name="swerve_tire_rubber" file="chassis/swerve_tire_rubber.stl"/>
+  </asset>
+
+  <worldbody>
+    <include file="includes/fengtan_p320_sander_body.xml"/>
+  </worldbody>
+
+  <contact>
+    <exclude body1="fengtan_base" body2="swerve_steer_fl"/>
+    <exclude body1="fengtan_base" body2="swerve_wheel_fl"/>
+    <exclude body1="swerve_steer_fl" body2="swerve_wheel_fl"/>
+    <exclude body1="fengtan_base" body2="swerve_steer_fr"/>
+    <exclude body1="fengtan_base" body2="swerve_wheel_fr"/>
+    <exclude body1="swerve_steer_fr" body2="swerve_wheel_fr"/>
+    <exclude body1="fengtan_base" body2="swerve_steer_rl"/>
+    <exclude body1="fengtan_base" body2="swerve_wheel_rl"/>
+    <exclude body1="swerve_steer_rl" body2="swerve_wheel_rl"/>
+    <exclude body1="fengtan_base" body2="swerve_steer_rr"/>
+    <exclude body1="fengtan_base" body2="swerve_wheel_rr"/>
+    <exclude body1="swerve_steer_rr" body2="swerve_wheel_rr"/>
+    <exclude body1="fengtan_base" body2="mast_stage1_link"/>
+    <exclude body1="fengtan_base" body2="mast_stage2_link"/>
+    <exclude body1="mast_stage1_link" body2="mast_stage2_link"/>
+    <exclude body1="fengtan_base" body2="bellows_s1_p1"/>
+    <exclude body1="mast_stage1_link" body2="bellows_s1_p1"/>
+    <exclude body1="mast_stage1_link" body2="bellows_s2_p1"/>
+    <exclude body1="mast_stage2_link" body2="bellows_s2_p1"/>
+    <exclude body1="fengtan_base" body2="bellows_s1_p2"/>
+    <exclude body1="mast_stage1_link" body2="bellows_s1_p2"/>
+    <exclude body1="mast_stage1_link" body2="bellows_s2_p2"/>
+    <exclude body1="mast_stage2_link" body2="bellows_s2_p2"/>
+    <exclude body1="fengtan_base" body2="bellows_s1_p3"/>
+    <exclude body1="mast_stage1_link" body2="bellows_s1_p3"/>
+    <exclude body1="mast_stage1_link" body2="bellows_s2_p3"/>
+    <exclude body1="mast_stage2_link" body2="bellows_s2_p3"/>
+    <exclude body1="fengtan_base" body2="bellows_s1_p4"/>
+    <exclude body1="mast_stage1_link" body2="bellows_s1_p4"/>
+    <exclude body1="mast_stage1_link" body2="bellows_s2_p4"/>
+    <exclude body1="mast_stage2_link" body2="bellows_s2_p4"/>
+    <exclude body1="fengtan_base" body2="arm_base_link"/>
+    <exclude body1="mast_stage1_link" body2="arm_base_link"/>
+    <exclude body1="mast_stage2_link" body2="arm_base_link"/>
+    <exclude body1="mast_stage2_link" body2="arm_link1"/>
+    <exclude body1="mast_stage2_link" body2="arm_link2"/>
+    <exclude body1="arm_base_link" body2="arm_link1"/>
+    <exclude body1="arm_link1" body2="arm_link2"/>
+    <exclude body1="arm_link2" body2="arm_link3"/>
+    <exclude body1="arm_link3" body2="arm_link4"/>
+    <exclude body1="arm_link4" body2="arm_link5"/>
+    <exclude body1="arm_link5" body2="arm_link6"/>
+    <exclude body1="arm_base_link" body2="arm_link2"/>
+    <exclude body1="arm_link1" body2="arm_link3"/>
+    <exclude body1="arm_link3" body2="arm_link5"/>
+    <exclude body1="arm_link4" body2="arm_link6"/>
+    <exclude body1="arm_link5" body2="sander_mount_link"/>
+    <exclude body1="arm_link6" body2="sander_mount_link"/>
+    <exclude body1="sander_mount_link" body2="sander_compliance_carrier"/>
+    <exclude body1="sander_compliance_carrier" body2="sander_gimbal_pitch_link"/>
+    <exclude body1="sander_gimbal_pitch_link" body2="sander_gimbal_yaw_link"/>
+    <exclude body1="sander_compliance_carrier" body2="sander_gimbal_yaw_link"/>
+    <exclude body1="sander_gimbal_yaw_link" body2="sander_disc_link"/>
+    <exclude body1="sander_gimbal_pitch_link" body2="sander_disc_link"/>
+  </contact>
+
+  <equality>
+    <joint name="eq_bellows_s1_p1" joint1="bellows_s1_p1_joint" joint2="lift_stage1_joint" polycoef="0 0.25 0 0 0" solref="0.02 1" solimp="0.9 0.95 0.001 0.5 2"/>
+    <joint name="eq_bellows_s1_p2" joint1="bellows_s1_p2_joint" joint2="lift_stage1_joint" polycoef="0 0.50 0 0 0" solref="0.02 1" solimp="0.9 0.95 0.001 0.5 2"/>
+    <joint name="eq_bellows_s1_p3" joint1="bellows_s1_p3_joint" joint2="lift_stage1_joint" polycoef="0 0.75 0 0 0" solref="0.02 1" solimp="0.9 0.95 0.001 0.5 2"/>
+    <joint name="eq_bellows_s1_p4" joint1="bellows_s1_p4_joint" joint2="lift_stage1_joint" polycoef="0 1.00 0 0 0" solref="0.02 1" solimp="0.9 0.95 0.001 0.5 2"/>
+    <joint name="eq_bellows_s2_p1" joint1="bellows_s2_p1_joint" joint2="lift_stage2_joint" polycoef="0 0.25 0 0 0" solref="0.02 1" solimp="0.9 0.95 0.001 0.5 2"/>
+    <joint name="eq_bellows_s2_p2" joint1="bellows_s2_p2_joint" joint2="lift_stage2_joint" polycoef="0 0.50 0 0 0" solref="0.02 1" solimp="0.9 0.95 0.001 0.5 2"/>
+    <joint name="eq_bellows_s2_p3" joint1="bellows_s2_p3_joint" joint2="lift_stage2_joint" polycoef="0 0.75 0 0 0" solref="0.02 1" solimp="0.9 0.95 0.001 0.5 2"/>
+    <joint name="eq_bellows_s2_p4" joint1="bellows_s2_p4_joint" joint2="lift_stage2_joint" polycoef="0 1.00 0 0 0" solref="0.02 1" solimp="0.9 0.95 0.001 0.5 2"/>
+  </equality>
+
+  <actuator>
+    <position name="act_steer_fl" joint="steer_fl_joint" kp="800" forcerange="-300 300" ctrlrange="-3.14159 3.14159"/>
+    <position name="act_steer_fr" joint="steer_fr_joint" kp="800" forcerange="-300 300" ctrlrange="-3.14159 3.14159"/>
+    <position name="act_steer_rl" joint="steer_rl_joint" kp="800" forcerange="-300 300" ctrlrange="-3.14159 3.14159"/>
+    <position name="act_steer_rr" joint="steer_rr_joint" kp="800" forcerange="-300 300" ctrlrange="-3.14159 3.14159"/>
+    <velocity name="act_drive_fl" joint="drive_fl_joint" kv="180" forcerange="-180 180" ctrlrange="-25 25"/>
+    <velocity name="act_drive_fr" joint="drive_fr_joint" kv="180" forcerange="-180 180" ctrlrange="-25 25"/>
+    <velocity name="act_drive_rl" joint="drive_rl_joint" kv="180" forcerange="-180 180" ctrlrange="-25 25"/>
+    <velocity name="act_drive_rr" joint="drive_rr_joint" kv="180" forcerange="-180 180" ctrlrange="-25 25"/>
+    <position name="act_lift_stage1" joint="lift_stage1_joint" kp="55000" forcerange="-15000 15000" ctrlrange="0 1.60"/>
+    <position name="act_lift_stage2" joint="lift_stage2_joint" kp="45000" forcerange="-12000 12000" ctrlrange="0 1.60"/>
+    <position name="act_arm_joint1" joint="arm_joint1" kp="3500" forcerange="-450 450" ctrlrange="-3.1416 3.1416"/>
+    <position name="act_arm_joint2" joint="arm_joint2" kp="4000" forcerange="-520 520" ctrlrange="-3.1416 3.1416"/>
+    <position name="act_arm_joint3" joint="arm_joint3" kp="3000" forcerange="-380 380" ctrlrange="-2.8500 2.8500"/>
+    <position name="act_arm_joint4" joint="arm_joint4" kp="1200" forcerange="-180 180" ctrlrange="-3.1416 3.1416"/>
+    <position name="act_arm_joint5" joint="arm_joint5" kp="1200" forcerange="-160 160" ctrlrange="-3.1416 3.1416"/>
+    <position name="act_arm_joint6" joint="arm_joint6" kp="800" forcerange="-120 120" ctrlrange="-3.1416 3.1416"/>
+    <velocity name="act_sander_spin" joint="sander_spin_joint" kv="2.5" forcerange="-35 35" ctrlrange="-200 200"/>
+  </actuator>
+
+  <keyframe>
+    <key name="stowed_packing" qpos="0.000000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.080000 -0.160000 0.080000 0.000000 -1.570796 0.000000 0.000000 0.000000 0.000000" ctrl="0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.080000 -0.160000 0.080000 0.000000 -1.570796 0.000000"/>
+    <key name="work_ready" qpos="0.000000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.115121 0.230241 0.345362 0.460483 0.460483 0.077621 0.155241 0.232862 0.310483 0.310483 -0.409898 1.118672 -1.365618 0.293829 0.410200 -0.043001 0.000000 0.000000 0.000000 0.000000" ctrl="0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.460483 0.310483 -0.409898 1.118672 -1.365618 0.293829 0.410200 -0.043001 0.000000"/>
+    <key name="work_low_wall" qpos="0.320000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 -0.785400 0.000000 0.785400 0.000000 0.785400 0.000000 -0.785400 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 -0.334344 -0.037370 1.436858 -1.387716 0.334284 -0.011083 0.000000 0.000000 0.000000 0.000000" ctrl="-0.785400 0.785400 0.785400 -0.785400 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 -0.334344 -0.037370 1.436858 -1.387716 0.334284 -0.011083 0.000000"/>
+    <key name="work_mid_wall" qpos="0.320000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 -0.785400 0.000000 0.785400 0.000000 0.785400 0.000000 -0.785400 0.000000 0.288310 0.576620 0.864930 1.153241 1.153241 0.263310 0.526620 0.789930 1.053241 1.053241 -0.335151 1.298621 -1.431180 0.206447 0.336752 -0.069665 0.000000 0.000000 0.000000 0.000000" ctrl="-0.785400 0.785400 0.785400 -0.785400 0.000000 0.000000 0.000000 0.000000 1.153241 1.053241 -0.335151 1.298621 -1.431180 0.206447 0.336752 -0.069665 0.000000"/>
+    <key name="work_high_6m" qpos="0.380000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 -0.785400 0.000000 0.785400 0.000000 0.785400 0.000000 -0.785400 0.000000 0.400000 0.800000 1.200000 1.600000 1.600000 0.400000 0.800000 1.200000 1.600000 1.600000 0.000000 2.800000 -0.150000 -2.650000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000" ctrl="-0.785400 0.785400 0.785400 -0.785400 0.000000 0.000000 0.000000 0.000000 1.600000 1.600000 0.000000 2.800000 -0.150000 -2.650000 0.000000 0.000000 0.000000"/>
+    <key name="cleaning_pose" qpos="0.000000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.700000 -1.250000 0.550000 0.000000 -0.600000 0.000000 0.000000 0.000000 0.000000" ctrl="0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.700000 -1.250000 0.550000 0.000000 -0.600000 0.000000"/>
+  </keyframe>
+
+</mujoco>

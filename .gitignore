@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.py[cod]
+outputs/staging/
+outputs/dataset/
+outputs/poc/
+*.tmp
+.DS_Store
+Thumbs.db
+
+/dist/
+/outputs/
+/datasetTest1.zip

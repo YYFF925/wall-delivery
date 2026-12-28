@@ -1,0 +1,229 @@
+<mujoco model="robot_03_dualblade">
+  <!-- Converted from assets/Robot_03_DualBlade1.usd (ref t=72.0, 15 DOF + free base) -->
+  <compiler angle="radian" meshdir="meshes" autolimits="true"/>
+  <option timestep="0.002" integrator="implicitfast"/>
+  <statistic center="-0.25 0.0 0.9" extent="2.5"/>
+  <default>
+    <default class="visual">
+      <geom group="2" contype="0" conaffinity="0" density="0"/>
+    </default>
+  </default>
+  <asset>
+    <material name="AbrasiveClay" rgba="0.6956 0.5958 0.5178 1.0000" specular="0.226" shininess="0.269" reflectance="0.000" emission="0.000"/>
+    <material name="AirFitting" rgba="0.1437 0.4347 0.6814 1.0000" specular="0.438" shininess="0.660" reflectance="0.020" emission="0.000"/>
+    <material name="Brass" rgba="0.8222 0.6124 0.3081 1.0000" specular="0.815" shininess="0.719" reflectance="0.096" emission="0.000"/>
+    <material name="BrassFitting" rgba="0.8222 0.6205 0.3347 1.0000" specular="0.898" shininess="0.779" reflectance="0.120" emission="0.000"/>
+    <material name="BrushedSteel" rgba="0.5958 0.6518 0.6705 1.0000" specular="0.927" shininess="0.779" reflectance="0.127" emission="0.000"/>
+    <material name="CableWrap" rgba="0.3347 0.3636 0.4011 1.0000" specular="0.330" shininess="0.660" reflectance="0.000" emission="0.000"/>
+    <material name="CastAluminum" rgba="0.8827 0.8984 0.8932 1.0000" specular="0.520" shininess="0.719" reflectance="0.035" emission="0.000"/>
+    <material name="Chrome" rgba="0.8613 0.8932 0.9035 1.0000" specular="0.950" shininess="0.830" reflectance="0.153" emission="0.000"/>
+    <material name="DustShroud" rgba="0.1437 0.1650 0.1870 1.0000" specular="0.413" shininess="0.550" reflectance="0.017" emission="0.000"/>
+    <material name="EPDM" rgba="0.1339 0.1650 0.1835 1.0000" specular="0.336" shininess="0.558" reflectance="0.005" emission="0.000"/>
+    <material name="EdgeTrim" rgba="0.0813 0.4222 0.4469 1.0000" specular="0.578" shininess="0.719" reflectance="0.047" emission="0.000"/>
+    <material name="FeltBacking" rgba="0.9337 0.9035 0.8503 1.0000" specular="0.250" shininess="0.388" reflectance="0.000" emission="0.000"/>
+    <material name="JointSeal" rgba="0.9188 0.3590 0.1610 1.0000" specular="0.527" shininess="0.719" reflectance="0.037" emission="0.000"/>
+    <material name="PressureHose" rgba="0.1175 0.1482 0.1727 1.0000" specular="0.426" shininess="0.694" reflectance="0.017" emission="0.000"/>
+    <material name="RunGreen" rgba="0.1482 0.9628 0.3173 1.0000" specular="0.452" shininess="0.830" reflectance="0.018" emission="0.654"/>
+    <material name="SafetyYellow" rgba="0.9909 0.8164 0.1389 1.0000" specular="0.347" shininess="0.719" reflectance="0.000" emission="0.000"/>
+    <material name="ScreenPrint" rgba="0.9723 0.9909 0.9909 1.0000" specular="0.330" shininess="0.660" reflectance="0.000" emission="0.204"/>
+    <material name="SprayDroplets" rgba="0.7928 0.9435 0.9816 1.0000" specular="0.310" shininess="0.592" reflectance="0.000" emission="0.266"/>
+    <material name="StopRed" rgba="0.9337 0.1339 0.1969 1.0000" specular="0.488" shininess="0.804" reflectance="0.027" emission="0.095"/>
+    <material name="TealEnamel" rgba="0.0813 0.6518 0.6480 1.0000" specular="0.530" shininess="0.703" reflectance="0.037" emission="0.000"/>
+    <material name="Vermilion" rgba="0.8880 0.3574 0.1764 1.0000" specular="0.409" shininess="0.685" reflectance="0.014" emission="0.000"/>
+    <mesh name="Joint_00_BrushedSteel" file="Joint_00_BrushedSteel.obj" inertia="shell"/>
+    <mesh name="Joint_00_CastAluminum" file="Joint_00_CastAluminum.obj" inertia="shell"/>
+    <mesh name="Joint_00_Chrome" file="Joint_00_Chrome.obj" inertia="shell"/>
+    <mesh name="Joint_00_DustShroud" file="Joint_00_DustShroud.obj" inertia="shell"/>
+    <mesh name="Joint_00_EPDM" file="Joint_00_EPDM.obj" inertia="shell"/>
+    <mesh name="Joint_00_EdgeTrim" file="Joint_00_EdgeTrim.obj" inertia="shell"/>
+    <mesh name="Joint_00_PressureHose" file="Joint_00_PressureHose.obj" inertia="shell"/>
+    <mesh name="Joint_00_RunGreen" file="Joint_00_RunGreen.obj" inertia="shell"/>
+    <mesh name="Joint_00_SafetyYellow" file="Joint_00_SafetyYellow.obj" inertia="shell"/>
+    <mesh name="Joint_00_StopRed" file="Joint_00_StopRed.obj" inertia="shell"/>
+    <mesh name="Joint_00_TealEnamel" file="Joint_00_TealEnamel.obj" inertia="shell"/>
+    <mesh name="Joint_01_BrushedSteel" file="Joint_01_BrushedSteel.obj" inertia="shell"/>
+    <mesh name="Joint_01_CableWrap" file="Joint_01_CableWrap.obj" inertia="shell"/>
+    <mesh name="Joint_01_Chrome" file="Joint_01_Chrome.obj" inertia="shell"/>
+    <mesh name="Joint_01_DustShroud" file="Joint_01_DustShroud.obj" inertia="shell"/>
+    <mesh name="Joint_01_EPDM" file="Joint_01_EPDM.obj" inertia="shell"/>
+    <mesh name="Joint_01_EdgeTrim" file="Joint_01_EdgeTrim.obj" inertia="shell"/>
+    <mesh name="Joint_01_TealEnamel" file="Joint_01_TealEnamel.obj" inertia="shell"/>
+    <mesh name="Joint_02_BrushedSteel" file="Joint_02_BrushedSteel.obj" inertia="shell"/>
+    <mesh name="Joint_02_CastAluminum" file="Joint_02_CastAluminum.obj" inertia="shell"/>
+    <mesh name="Joint_02_EPDM" file="Joint_02_EPDM.obj" inertia="shell"/>
+    <mesh name="Joint_02_TealEnamel" file="Joint_02_TealEnamel.obj" inertia="shell"/>
+    <mesh name="Joint_03_BrushedSteel" file="Joint_03_BrushedSteel.obj" inertia="shell"/>
+    <mesh name="Joint_03_CastAluminum" file="Joint_03_CastAluminum.obj" inertia="shell"/>
+    <mesh name="Joint_03_EPDM" file="Joint_03_EPDM.obj" inertia="shell"/>
+    <mesh name="Joint_03_JointSeal" file="Joint_03_JointSeal.obj" inertia="shell"/>
+    <mesh name="Joint_04_BrushedSteel" file="Joint_04_BrushedSteel.obj" inertia="shell"/>
+    <mesh name="Joint_04_CastAluminum" file="Joint_04_CastAluminum.obj" inertia="shell"/>
+    <mesh name="Joint_04_Chrome" file="Joint_04_Chrome.obj" inertia="shell"/>
+    <mesh name="Joint_04_EPDM" file="Joint_04_EPDM.obj" inertia="shell"/>
+    <mesh name="Joint_04_JointSeal" file="Joint_04_JointSeal.obj" inertia="shell"/>
+    <mesh name="Joint_05_BrushedSteel" file="Joint_05_BrushedSteel.obj" inertia="shell"/>
+    <mesh name="Joint_05_CastAluminum" file="Joint_05_CastAluminum.obj" inertia="shell"/>
+    <mesh name="Joint_05_EPDM" file="Joint_05_EPDM.obj" inertia="shell"/>
+    <mesh name="Joint_05_Vermilion" file="Joint_05_Vermilion.obj" inertia="shell"/>
+    <mesh name="Joint_06_BrushedSteel" file="Joint_06_BrushedSteel.obj" inertia="shell"/>
+    <mesh name="Joint_06_CastAluminum" file="Joint_06_CastAluminum.obj" inertia="shell"/>
+    <mesh name="Joint_06_EPDM" file="Joint_06_EPDM.obj" inertia="shell"/>
+    <mesh name="Joint_07_BrassFitting" file="Joint_07_BrassFitting.obj" inertia="shell"/>
+    <mesh name="Joint_07_BrushedSteel" file="Joint_07_BrushedSteel.obj" inertia="shell"/>
+    <mesh name="Joint_07_CastAluminum" file="Joint_07_CastAluminum.obj" inertia="shell"/>
+    <mesh name="Joint_07_Chrome" file="Joint_07_Chrome.obj" inertia="shell"/>
+    <mesh name="Joint_07_DustShroud" file="Joint_07_DustShroud.obj" inertia="shell"/>
+    <mesh name="Joint_07_EPDM" file="Joint_07_EPDM.obj" inertia="shell"/>
+    <mesh name="Joint_07_EdgeTrim" file="Joint_07_EdgeTrim.obj" inertia="shell"/>
+    <mesh name="Joint_07_TealEnamel" file="Joint_07_TealEnamel.obj" inertia="shell"/>
+    <mesh name="Joint_08_BrushedSteel" file="Joint_08_BrushedSteel.obj" inertia="shell"/>
+    <mesh name="Joint_09_BrushedSteel" file="Joint_09_BrushedSteel.obj" inertia="shell"/>
+    <mesh name="Joint_09_CastAluminum" file="Joint_09_CastAluminum.obj" inertia="shell"/>
+    <mesh name="Joint_09_EPDM" file="Joint_09_EPDM.obj" inertia="shell"/>
+    <mesh name="Joint_10_BrushedSteel" file="Joint_10_BrushedSteel.obj" inertia="shell"/>
+    <mesh name="Joint_11_BrushedSteel" file="Joint_11_BrushedSteel.obj" inertia="shell"/>
+    <mesh name="Joint_11_CastAluminum" file="Joint_11_CastAluminum.obj" inertia="shell"/>
+    <mesh name="Joint_11_EPDM" file="Joint_11_EPDM.obj" inertia="shell"/>
+    <mesh name="Joint_12_BrushedSteel" file="Joint_12_BrushedSteel.obj" inertia="shell"/>
+    <mesh name="Joint_13_BrushedSteel" file="Joint_13_BrushedSteel.obj" inertia="shell"/>
+    <mesh name="Joint_13_CastAluminum" file="Joint_13_CastAluminum.obj" inertia="shell"/>
+    <mesh name="Joint_13_EPDM" file="Joint_13_EPDM.obj" inertia="shell"/>
+    <mesh name="Joint_14_BrushedSteel" file="Joint_14_BrushedSteel.obj" inertia="shell"/>
+    <mesh name="Joint_15_BrushedSteel" file="Joint_15_BrushedSteel.obj" inertia="shell"/>
+    <mesh name="Joint_15_CastAluminum" file="Joint_15_CastAluminum.obj" inertia="shell"/>
+    <mesh name="Joint_15_EPDM" file="Joint_15_EPDM.obj" inertia="shell"/>
+  </asset>
+  <worldbody>
+    <body name="robot_base" pos="0 0 0" quat="1 0 0 0">
+      <freejoint name="floating_base_joint"/>
+      <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+      <body name="Joint_00" pos="0.000000 0.000000 0.000000" quat="0.707107 0.707107 0.000000 0.000000">
+        <geom name="vis_Joint_00_BrushedSteel" class="visual" type="mesh" mesh="Joint_00_BrushedSteel" material="BrushedSteel"/>
+        <geom name="vis_Joint_00_CastAluminum" class="visual" type="mesh" mesh="Joint_00_CastAluminum" material="CastAluminum"/>
+        <geom name="vis_Joint_00_Chrome" class="visual" type="mesh" mesh="Joint_00_Chrome" material="Chrome"/>
+        <geom name="vis_Joint_00_DustShroud" class="visual" type="mesh" mesh="Joint_00_DustShroud" material="DustShroud"/>
+        <geom name="vis_Joint_00_EPDM" class="visual" type="mesh" mesh="Joint_00_EPDM" material="EPDM"/>
+        <geom name="vis_Joint_00_EdgeTrim" class="visual" type="mesh" mesh="Joint_00_EdgeTrim" material="EdgeTrim"/>
+        <geom name="vis_Joint_00_PressureHose" class="visual" type="mesh" mesh="Joint_00_PressureHose" material="PressureHose"/>
+        <geom name="vis_Joint_00_RunGreen" class="visual" type="mesh" mesh="Joint_00_RunGreen" material="RunGreen"/>
+        <geom name="vis_Joint_00_SafetyYellow" class="visual" type="mesh" mesh="Joint_00_SafetyYellow" material="SafetyYellow"/>
+        <geom name="vis_Joint_00_StopRed" class="visual" type="mesh" mesh="Joint_00_StopRed" material="StopRed"/>
+        <geom name="vis_Joint_00_TealEnamel" class="visual" type="mesh" mesh="Joint_00_TealEnamel" material="TealEnamel"/>
+        <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+        <body name="Joint_01" pos="-0.150000 0.600000 0.000000" quat="1.000000 0.000000 0.000000 0.000000">
+          <joint name="lift_joint" type="slide" axis="0 1 0" range="0.0 1.24" damping="20.0"/>
+          <geom name="vis_Joint_01_BrushedSteel" class="visual" type="mesh" mesh="Joint_01_BrushedSteel" material="BrushedSteel"/>
+          <geom name="vis_Joint_01_CableWrap" class="visual" type="mesh" mesh="Joint_01_CableWrap" material="CableWrap"/>
+          <geom name="vis_Joint_01_Chrome" class="visual" type="mesh" mesh="Joint_01_Chrome" material="Chrome"/>
+          <geom name="vis_Joint_01_DustShroud" class="visual" type="mesh" mesh="Joint_01_DustShroud" material="DustShroud"/>
+          <geom name="vis_Joint_01_EPDM" class="visual" type="mesh" mesh="Joint_01_EPDM" material="EPDM"/>
+          <geom name="vis_Joint_01_EdgeTrim" class="visual" type="mesh" mesh="Joint_01_EdgeTrim" material="EdgeTrim"/>
+          <geom name="vis_Joint_01_TealEnamel" class="visual" type="mesh" mesh="Joint_01_TealEnamel" material="TealEnamel"/>
+          <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+          <body name="Joint_02" pos="-0.133000 0.353000 0.000000" quat="1.000000 0.000000 0.000000 0.000000">
+            <joint name="arm_j1" type="hinge" axis="0 1 0" range="-3.14159 3.14159" damping="2.0"/>
+            <geom name="vis_Joint_02_BrushedSteel" class="visual" type="mesh" mesh="Joint_02_BrushedSteel" material="BrushedSteel"/>
+            <geom name="vis_Joint_02_CastAluminum" class="visual" type="mesh" mesh="Joint_02_CastAluminum" material="CastAluminum"/>
+            <geom name="vis_Joint_02_EPDM" class="visual" type="mesh" mesh="Joint_02_EPDM" material="EPDM"/>
+            <geom name="vis_Joint_02_TealEnamel" class="visual" type="mesh" mesh="Joint_02_TealEnamel" material="TealEnamel"/>
+            <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+            <body name="Joint_03" pos="0.000000 0.157000 0.000000" quat="0.998630 0.000000 0.000000 0.052336">
+              <joint name="arm_j2" type="hinge" axis="0 0 1" range="-3.14159 3.14159" damping="2.0"/>
+              <geom name="vis_Joint_03_BrushedSteel" class="visual" type="mesh" mesh="Joint_03_BrushedSteel" material="BrushedSteel"/>
+              <geom name="vis_Joint_03_CastAluminum" class="visual" type="mesh" mesh="Joint_03_CastAluminum" material="CastAluminum"/>
+              <geom name="vis_Joint_03_EPDM" class="visual" type="mesh" mesh="Joint_03_EPDM" material="EPDM"/>
+              <geom name="vis_Joint_03_JointSeal" class="visual" type="mesh" mesh="Joint_03_JointSeal" material="JointSeal"/>
+              <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+              <body name="Joint_04" pos="-0.285000 0.420000 0.000000" quat="0.996917 0.000000 0.000000 0.078459">
+                <joint name="arm_j3" type="hinge" axis="0 0 1" range="-2.85 2.85" damping="1.5"/>
+                <geom name="vis_Joint_04_BrushedSteel" class="visual" type="mesh" mesh="Joint_04_BrushedSteel" material="BrushedSteel"/>
+                <geom name="vis_Joint_04_CastAluminum" class="visual" type="mesh" mesh="Joint_04_CastAluminum" material="CastAluminum"/>
+                <geom name="vis_Joint_04_Chrome" class="visual" type="mesh" mesh="Joint_04_Chrome" material="Chrome"/>
+                <geom name="vis_Joint_04_EPDM" class="visual" type="mesh" mesh="Joint_04_EPDM" material="EPDM"/>
+                <geom name="vis_Joint_04_JointSeal" class="visual" type="mesh" mesh="Joint_04_JointSeal" material="JointSeal"/>
+                <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+                <body name="Joint_05" pos="-0.202000 -0.370000 0.000000" quat="0.991445 0.000000 0.000000 -0.130526">
+                  <joint name="arm_j4" type="hinge" axis="0 0 1" range="-3.14159 3.14159" damping="1.5"/>
+                  <geom name="vis_Joint_05_BrushedSteel" class="visual" type="mesh" mesh="Joint_05_BrushedSteel" material="BrushedSteel"/>
+                  <geom name="vis_Joint_05_CastAluminum" class="visual" type="mesh" mesh="Joint_05_CastAluminum" material="CastAluminum"/>
+                  <geom name="vis_Joint_05_EPDM" class="visual" type="mesh" mesh="Joint_05_EPDM" material="EPDM"/>
+                  <geom name="vis_Joint_05_Vermilion" class="visual" type="mesh" mesh="Joint_05_Vermilion" material="Vermilion"/>
+                  <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+                  <body name="Joint_06" pos="0.000000 -0.095000 0.051000" quat="1.000000 0.000000 0.000000 0.000000">
+                    <joint name="arm_j5" type="hinge" axis="0 1 0" range="-3.14159 3.14159" damping="1.0"/>
+                    <geom name="vis_Joint_06_BrushedSteel" class="visual" type="mesh" mesh="Joint_06_BrushedSteel" material="BrushedSteel"/>
+                    <geom name="vis_Joint_06_CastAluminum" class="visual" type="mesh" mesh="Joint_06_CastAluminum" material="CastAluminum"/>
+                    <geom name="vis_Joint_06_EPDM" class="visual" type="mesh" mesh="Joint_06_EPDM" material="EPDM"/>
+                    <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+                    <body name="Joint_07" pos="-0.109000 0.000000 0.000000" quat="1.000000 0.000000 0.000000 0.000000">
+                      <joint name="arm_j6" type="hinge" axis="1 0 0" range="-3.14159 3.14159" damping="1.0"/>
+                      <geom name="vis_Joint_07_BrassFitting" class="visual" type="mesh" mesh="Joint_07_BrassFitting" material="BrassFitting"/>
+                      <geom name="vis_Joint_07_BrushedSteel" class="visual" type="mesh" mesh="Joint_07_BrushedSteel" material="BrushedSteel"/>
+                      <geom name="vis_Joint_07_CastAluminum" class="visual" type="mesh" mesh="Joint_07_CastAluminum" material="CastAluminum"/>
+                      <geom name="vis_Joint_07_Chrome" class="visual" type="mesh" mesh="Joint_07_Chrome" material="Chrome"/>
+                      <geom name="vis_Joint_07_DustShroud" class="visual" type="mesh" mesh="Joint_07_DustShroud" material="DustShroud"/>
+                      <geom name="vis_Joint_07_EPDM" class="visual" type="mesh" mesh="Joint_07_EPDM" material="EPDM"/>
+                      <geom name="vis_Joint_07_EdgeTrim" class="visual" type="mesh" mesh="Joint_07_EdgeTrim" material="EdgeTrim"/>
+                      <geom name="vis_Joint_07_TealEnamel" class="visual" type="mesh" mesh="Joint_07_TealEnamel" material="TealEnamel"/>
+                      <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+                      <site name="spray_tcp" pos="-0.349 0.000 0.000" size="0.015" rgba="1 0.2 0.2 0.0"/>
+                      <site name="putty_nozzle_tcp" pos="-0.231 -0.184 0.000" size="0.015" rgba="0.2 0.8 1.0 0.0"/>
+                    </body>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+        <body name="Joint_08" pos="-0.265000 0.170000 0.239000" quat="1.000000 0.000000 0.000000 0.000000">
+          <joint name="steer_1" type="hinge" axis="0 1 0" range="-3.14159 3.14159" damping="1.0"/>
+          <geom name="vis_Joint_08_BrushedSteel" class="visual" type="mesh" mesh="Joint_08_BrushedSteel" material="BrushedSteel"/>
+          <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+          <body name="Joint_09" pos="0.000000 -0.081000 0.000000" quat="1.000000 0.000000 0.000000 0.000000">
+            <joint name="drive_1" type="hinge" axis="0 0 1" damping="0.2"/>
+            <geom name="vis_Joint_09_BrushedSteel" class="visual" type="mesh" mesh="Joint_09_BrushedSteel" material="BrushedSteel"/>
+            <geom name="vis_Joint_09_CastAluminum" class="visual" type="mesh" mesh="Joint_09_CastAluminum" material="CastAluminum"/>
+            <geom name="vis_Joint_09_EPDM" class="visual" type="mesh" mesh="Joint_09_EPDM" material="EPDM"/>
+            <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+          </body>
+        </body>
+        <body name="Joint_10" pos="-0.265000 0.170000 -0.239000" quat="1.000000 0.000000 0.000000 0.000000">
+          <joint name="steer_2" type="hinge" axis="0 1 0" range="-3.14159 3.14159" damping="1.0"/>
+          <geom name="vis_Joint_10_BrushedSteel" class="visual" type="mesh" mesh="Joint_10_BrushedSteel" material="BrushedSteel"/>
+          <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+          <body name="Joint_11" pos="0.000000 -0.081000 0.000000" quat="1.000000 0.000000 0.000000 0.000000">
+            <joint name="drive_2" type="hinge" axis="0 0 1" damping="0.2"/>
+            <geom name="vis_Joint_11_BrushedSteel" class="visual" type="mesh" mesh="Joint_11_BrushedSteel" material="BrushedSteel"/>
+            <geom name="vis_Joint_11_CastAluminum" class="visual" type="mesh" mesh="Joint_11_CastAluminum" material="CastAluminum"/>
+            <geom name="vis_Joint_11_EPDM" class="visual" type="mesh" mesh="Joint_11_EPDM" material="EPDM"/>
+            <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+          </body>
+        </body>
+        <body name="Joint_12" pos="0.265000 0.170000 0.239000" quat="1.000000 0.000000 0.000000 0.000000">
+          <joint name="steer_3" type="hinge" axis="0 1 0" range="-3.14159 3.14159" damping="1.0"/>
+          <geom name="vis_Joint_12_BrushedSteel" class="visual" type="mesh" mesh="Joint_12_BrushedSteel" material="BrushedSteel"/>
+          <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+          <body name="Joint_13" pos="0.000000 -0.081000 0.000000" quat="1.000000 0.000000 0.000000 0.000000">
+            <joint name="drive_3" type="hinge" axis="0 0 1" damping="0.2"/>
+            <geom name="vis_Joint_13_BrushedSteel" class="visual" type="mesh" mesh="Joint_13_BrushedSteel" material="BrushedSteel"/>
+            <geom name="vis_Joint_13_CastAluminum" class="visual" type="mesh" mesh="Joint_13_CastAluminum" material="CastAluminum"/>
+            <geom name="vis_Joint_13_EPDM" class="visual" type="mesh" mesh="Joint_13_EPDM" material="EPDM"/>
+            <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+          </body>
+        </body>
+        <body name="Joint_14" pos="0.265000 0.170000 -0.239000" quat="1.000000 0.000000 0.000000 0.000000">
+          <joint name="steer_4" type="hinge" axis="0 1 0" range="-3.14159 3.14159" damping="1.0"/>
+          <geom name="vis_Joint_14_BrushedSteel" class="visual" type="mesh" mesh="Joint_14_BrushedSteel" material="BrushedSteel"/>
+          <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+          <body name="Joint_15" pos="0.000000 -0.081000 0.000000" quat="1.000000 0.000000 0.000000 0.000000">
+            <joint name="drive_4" type="hinge" axis="0 0 1" damping="0.2"/>
+            <geom name="vis_Joint_15_BrushedSteel" class="visual" type="mesh" mesh="Joint_15_BrushedSteel" material="BrushedSteel"/>
+            <geom name="vis_Joint_15_CastAluminum" class="visual" type="mesh" mesh="Joint_15_CastAluminum" material="CastAluminum"/>
+            <geom name="vis_Joint_15_EPDM" class="visual" type="mesh" mesh="Joint_15_EPDM" material="EPDM"/>
+            <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>

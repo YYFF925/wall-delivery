@@ -1,0 +1,79 @@
+# Dedicated robot profile for Data Dept Robot_01_TripleDisc1.usd (3.2m triple-disc sanding robot)
+robot_id: robot_01_sander
+robot_type: sanding_robot
+robot_name: "打磨机器人"
+process_mode: triple_disc_sanding
+model_xml: assets/robots/Robot_01_TripleDisc_mjcf/robot_01_tripledisc.xml
+scene_xml: assets/scenes/interior_baked_3m2_mjcf/interior_baked_3m2_scene.xml
+wall_catalog: configs/approved_stations_sander_3m2.json
+
+task_description: "Sand a wall flat using a triple-disc sanding head in horizontal serpentine passes climbing smoothly from bottom to ceiling with the wrist housing kept upright and only the front sanding disc rotor spinning."
+
+# Kinematics & safe workspace (triple-disc head dia 46 cm, flush-parallel contact)
+standoff_range: [1.30, 1.34]
+tcp_wall_offset: 0.022
+low_retract_offset: 0.06
+safe_retract_offset: 0.14
+stow_offset: 0.22
+bay_width: 0.36
+bay_step_range: [0.46, 0.52]
+bays_per_episode: [2, 4]
+full_wall_mode: true
+full_wall_max_width_m: 5.5
+cols_per_bay: [3, 3]
+lift_bounds: [0.00, 1.20]
+z_lower_range: [0.30, 1.62]
+z_upper_range: [1.56, 2.90]
+wall_height: 3.148
+wheel_radius: 0.089
+
+# Flush-corner lateral insets (disc radius 23 cm + shroud clearance)
+corner_insets:
+  tcp_left: 0.30
+  tcp_right: 0.32
+  base_left: 0.56
+  base_right: 0.60
+
+# Realistic heavy-industrial sanding cadence (m/s)
+sweep_speed_range: [0.08, 0.16]
+step_time_range: [1.05, 1.65]
+
+# Layered safety gate (body/arm >= 100mm off wall, Joint_07 sanding head >= 5mm, never < 0!)
+safety:
+  min_self_clearance_m: 0.015
+  min_arm_wall_clearance_m: 0.100
+  min_tool_wall_clearance_m: 0.005
+  min_wall_clearance_m: 0.005
+  min_side_wall_clearance_m: 0.040
+  min_arm_floor_z_m: 0.040
+  min_wheel_floor_z_m: -0.005
+  max_ceiling_z_m: 3.160
+  max_ik_pos_err_mm: 3.0
+  max_ik_rot_err_deg: 2.5
+  max_joint_step_deg: 12.0
+  max_retries: 5
+
+# 3 independent 1280x720 @ 30fps RGB video streams (NO depth maps; Left + Right + Top)
+fps: 30
+video_width: 1280
+video_height: 720
+video_chunk_mb: 200
+data_chunk_mb: 100
+cameras:
+  - LeftCamera
+  - RightCamera
+  - TopCamera
+
+# Exact 11D state/action schema matching LeRobot v3.0 standard
+state_names:
+  - base_x_m
+  - base_y_m
+  - base_z_m
+  - lift_m
+  - ArmBaseSwivel_offset_rad
+  - ShoulderLink_offset_rad
+  - UpperArmLink_offset_rad
+  - ElbowAndForearmLink_offset_rad
+  - WristLink_offset_rad
+  - ToolRoll_offset_rad
+  - tool_active

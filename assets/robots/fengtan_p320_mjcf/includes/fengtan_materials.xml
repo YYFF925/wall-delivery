@@ -1,0 +1,101 @@
+<mujoco model="fengtan_materials">
+  <!-- Shared PBR-friendly material library for Fengtan 6m Spray & Sander robots and scenes.
+       Note: No <compiler> or <mesh> elements here; CooSim resolves meshdir relative to the main XML. -->
+  <asset>
+    <!-- Fengtan Brand Sheet Metal -->
+    <material name="mat_fengtan_teal" rgba="0.157 0.588 0.596 1.0" specular="0.45" shininess="0.55" reflectance="0.06"/>
+    <material name="mat_fengtan_teal_dark" rgba="0.110 0.435 0.445 1.0" specular="0.35" shininess="0.45" reflectance="0.04"/>
+    <material name="mat_fengtan_teal_light" rgba="0.240 0.680 0.690 1.0" specular="0.45" shininess="0.55"/>
+
+    <!-- Structural Chassis & Metals -->
+    <material name="mat_steel_dark" rgba="0.180 0.195 0.215 1.0" specular="0.40" shininess="0.40"/>
+    <material name="mat_steel_mid" rgba="0.420 0.440 0.470 1.0" specular="0.55" shininess="0.55"/>
+    <material name="mat_steel_brushed" rgba="0.640 0.660 0.685 1.0" specular="0.70" shininess="0.65" reflectance="0.10"/>
+    <material name="mat_stainless" rgba="0.780 0.800 0.820 1.0" specular="0.85" shininess="0.80" reflectance="0.18"/>
+    <material name="mat_chrome" rgba="0.860 0.880 0.900 1.0" specular="0.95" shininess="0.90" reflectance="0.25"/>
+    <material name="mat_aluminum" rgba="0.740 0.760 0.780 1.0" specular="0.65" shininess="0.60"/>
+    <material name="mat_cast_iron" rgba="0.220 0.230 0.240 1.0" specular="0.25" shininess="0.25"/>
+    <material name="mat_brass" rgba="0.780 0.620 0.240 1.0" specular="0.75" shininess="0.70"/>
+    <material name="mat_copper" rgba="0.760 0.440 0.260 1.0" specular="0.70" shininess="0.65"/>
+
+    <!-- Rubber, Plastics & Bellows -->
+    <material name="mat_rubber_black" rgba="0.110 0.115 0.125 1.0" specular="0.12" shininess="0.15"/>
+    <material name="mat_tire_rubber" rgba="0.130 0.135 0.145 1.0" specular="0.15" shininess="0.18"/>
+    <material name="mat_bellows_black" rgba="0.120 0.125 0.138 1.0" specular="0.20" shininess="0.22"/>
+    <material name="mat_bellows_silver" rgba="0.660 0.680 0.710 1.0" specular="0.35" shininess="0.32"/>
+    <material name="mat_bumper_black" rgba="0.095 0.100 0.110 1.0" specular="0.10" shininess="0.12"/>
+    <material name="mat_plastic_dark" rgba="0.160 0.170 0.185 1.0" specular="0.25" shininess="0.30"/>
+    <material name="mat_plastic_gray" rgba="0.480 0.500 0.525 1.0" specular="0.28" shininess="0.30"/>
+    <material name="mat_plastic_white" rgba="0.880 0.890 0.900 1.0" specular="0.30" shininess="0.35"/>
+
+    <!-- Collaborative Arm -->
+    <material name="mat_arm_white" rgba="0.875 0.885 0.895 1.0" specular="0.45" shininess="0.50"/>
+    <material name="mat_arm_gray_light" rgba="0.790 0.805 0.820 1.0" specular="0.42" shininess="0.48"/>
+    <material name="mat_arm_joint_ring" rgba="0.260 0.280 0.305 1.0" specular="0.45" shininess="0.50"/>
+    <material name="mat_arm_boot_black" rgba="0.150 0.155 0.170 1.0" specular="0.18" shininess="0.20"/>
+    <material name="mat_arm_boot_white" rgba="0.900 0.905 0.910 1.0" specular="0.22" shininess="0.25"/>
+    <material name="mat_arm_accent_teal" rgba="0.157 0.588 0.596 1.0" specular="0.45" shininess="0.55"/>
+
+    <!-- Indicators, Controls & Sensors -->
+    <material name="mat_estop_red" rgba="0.820 0.120 0.120 1.0" specular="0.50" shininess="0.55"/>
+    <material name="mat_lamp_red" rgba="0.900 0.160 0.140 1.0" specular="0.60" shininess="0.70"/>
+    <material name="mat_lamp_yellow" rgba="0.940 0.720 0.120 1.0" specular="0.60" shininess="0.70"/>
+    <material name="mat_lamp_green" rgba="0.140 0.780 0.320 1.0" specular="0.60" shininess="0.70"/>
+    <material name="mat_btn_green" rgba="0.120 0.660 0.280 1.0" specular="0.45" shininess="0.55"/>
+    <material name="mat_lidar_glass" rgba="0.060 0.075 0.110 1.0" specular="0.90" shininess="0.92" reflectance="0.25"/>
+    <material name="mat_laser_red" rgba="0.950 0.120 0.120 1.0" specular="0.70" shininess="0.80"/>
+    <material name="mat_panel_dark" rgba="0.145 0.155 0.170 1.0" specular="0.30" shininess="0.35"/>
+    <material name="mat_gauge_face" rgba="0.940 0.945 0.950 1.0" specular="0.50" shininess="0.60"/>
+
+    <!-- Paint Drum & Hose -->
+    <material name="mat_drum_white" rgba="0.905 0.910 0.900 1.0" specular="0.35" shininess="0.40"/>
+    <material name="mat_drum_lid" rgba="0.180 0.560 0.570 1.0" specular="0.38" shininess="0.45"/>
+    <material name="mat_hose_blue" rgba="0.180 0.420 0.720 1.0" specular="0.30" shininess="0.35"/>
+    <material name="mat_hose_black" rgba="0.130 0.135 0.145 1.0" specular="0.25" shininess="0.28"/>
+    <material name="mat_warning_yellow" rgba="0.920 0.740 0.100 1.0" specular="0.25" shininess="0.28"/>
+
+    <!-- End Effectors (Spray & Sander) -->
+    <material name="mat_servo_black" rgba="0.140 0.145 0.160 1.0" specular="0.35" shininess="0.40"/>
+    <material name="mat_servo_blue" rgba="0.160 0.420 0.760 1.0" specular="0.50" shininess="0.60"/>
+    <material name="mat_gun_metal" rgba="0.720 0.740 0.765 1.0" specular="0.80" shininess="0.75" reflectance="0.14"/>
+    <material name="mat_nozzle_guard" rgba="0.160 0.580 0.590 1.0" specular="0.45" shininess="0.50"/>
+    <material name="mat_nozzle_tip" rgba="0.860 0.680 0.160 1.0" specular="0.70" shininess="0.65"/>
+    <material name="mat_trigger_red" rgba="0.780 0.150 0.150 1.0" specular="0.45" shininess="0.50"/>
+    <material name="mat_sandpaper" rgba="0.580 0.440 0.340 1.0" specular="0.06" shininess="0.08"/>
+    <material name="mat_sandpaper_gray" rgba="0.520 0.530 0.545 1.0" specular="0.08" shininess="0.10"/>
+    <material name="mat_brush_black" rgba="0.105 0.110 0.120 1.0" specular="0.08" shininess="0.10"/>
+    <material name="mat_shroud_gray" rgba="0.340 0.360 0.390 1.0" specular="0.32" shininess="0.35"/>
+
+    <!-- Construction Scene Materials -->
+    <material name="mat_concrete_floor" rgba="0.545 0.555 0.560 1.0" specular="0.08" shininess="0.10"/>
+    <material name="mat_wall_putty" rgba="0.885 0.878 0.858 1.0" specular="0.06" shininess="0.08"/>
+    <material name="mat_wall_side" rgba="0.780 0.775 0.760 1.0" specular="0.06" shininess="0.08"/>
+    <material name="mat_beam_concrete" rgba="0.690 0.695 0.700 1.0" specular="0.07" shininess="0.09"/>
+    <material name="mat_ceiling" rgba="0.820 0.825 0.830 1.0" specular="0.05" shininess="0.06"/>
+    <material name="mat_floor_line_yellow" rgba="0.880 0.700 0.120 1.0" specular="0.12" shininess="0.15"/>
+    <material name="mat_floor_line_teal" rgba="0.157 0.588 0.596 1.0" specular="0.12" shininess="0.15"/>
+    <material name="mat_baseboard" rgba="0.300 0.310 0.325 1.0" specular="0.15" shininess="0.20"/>
+    <material name="mat_column_concrete" rgba="0.620 0.628 0.635 1.0" specular="0.08" shininess="0.10"/>
+
+    <!-- Exact Manifest Material Aliases (from chassis_manifest.json & arm_manifest.json) -->
+    <material name="mat_fengtan_dark_teal" rgba="0.095 0.340 0.360 1.0" specular="0.35" shininess="0.45"/>
+    <material name="mat_stainless_metal" rgba="0.760 0.780 0.805 1.0" specular="0.82" shininess="0.78" reflectance="0.16"/>
+    <material name="mat_safety_green" rgba="0.120 0.680 0.280 1.0" specular="0.50" shininess="0.58"/>
+    <material name="mat_safety_yellow" rgba="0.920 0.700 0.120 1.0" specular="0.45" shininess="0.50"/>
+    <material name="mat_safety_red" rgba="0.860 0.130 0.130 1.0" specular="0.52" shininess="0.60"/>
+    <material name="mat_tank_white" rgba="0.870 0.880 0.890 1.0" specular="0.35" shininess="0.40"/>
+    <material name="mat_optical_glass" rgba="0.055 0.080 0.115 0.96" specular="0.90" shininess="0.92" reflectance="0.25"/>
+    <material name="mat_industrial_blue" rgba="0.120 0.360 0.780 1.0" specular="0.45" shininess="0.52"/>
+    <material name="mat_arm_body" rgba="0.840 0.860 0.880 1.0" specular="0.45" shininess="0.50"/>
+    <material name="mat_arm_sleeve" rgba="0.910 0.910 0.890 1.0" specular="0.22" shininess="0.25"/>
+    <material name="mat_arm_clamp_black" rgba="0.090 0.095 0.105 1.0" specular="0.18" shininess="0.22"/>
+    <material name="mat_metal_stainless" rgba="0.780 0.800 0.830 1.0" specular="0.85" shininess="0.80" reflectance="0.18"/>
+    <material name="mat_metal_chrome" rgba="0.860 0.880 0.910 1.0" specular="0.95" shininess="0.90" reflectance="0.25"/>
+    <material name="mat_metal_dark_alu" rgba="0.220 0.240 0.270 1.0" specular="0.48" shininess="0.50"/>
+    <material name="mat_metal_silver" rgba="0.680 0.710 0.750 1.0" specular="0.72" shininess="0.68" reflectance="0.12"/>
+    <material name="mat_brass_connector" rgba="0.760 0.620 0.300 1.0" specular="0.78" shininess="0.72"/>
+    <material name="mat_hose_grey" rgba="0.620 0.640 0.670 1.0" specular="0.25" shininess="0.28"/>
+    <material name="mat_status_led" rgba="0.100 0.880 0.580 1.0" specular="0.75" shininess="0.85"/>
+    <material name="mat_foam_pad" rgba="0.200 0.210 0.230 1.0" specular="0.08" shininess="0.10"/>
+  </asset>
+</mujoco>

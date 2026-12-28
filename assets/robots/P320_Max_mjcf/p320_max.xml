@@ -1,0 +1,215 @@
+<mujoco model="p320_max_usd">
+  <!-- Converted from assets/robots/P320_Max/P320_Max.usd (ref t=1.0, 15 DOF + free base) -->
+  <compiler angle="radian" meshdir="meshes" autolimits="true"/>
+  <option timestep="0.002" integrator="implicitfast"/>
+  <statistic center="0.0 0.0 0.9" extent="2.5"/>
+  <default>
+    <default class="visual">
+      <geom group="2" contype="0" conaffinity="0" density="0"/>
+    </default>
+  </default>
+  <asset>
+    <material name="M00" rgba="0.0593 0.5286 0.5812 1.0000" specular="0.530" shininess="0.703" reflectance="0.037" emission="0.000"/>
+    <material name="M01" rgba="0.1339 0.1650 0.1835 1.0000" specular="0.336" shininess="0.558" reflectance="0.005" emission="0.000"/>
+    <material name="M02" rgba="0.5958 0.6518 0.6705 1.0000" specular="0.927" shininess="0.779" reflectance="0.127" emission="0.000"/>
+    <material name="M03" rgba="0.8392 0.8667 0.8721 1.0000" specular="0.520" shininess="0.719" reflectance="0.035" emission="0.000"/>
+    <material name="M04" rgba="0.8613 0.8932 0.9035 1.0000" specular="0.950" shininess="0.830" reflectance="0.153" emission="0.000"/>
+    <material name="M05" rgba="0.0813 0.4222 0.4469 1.0000" specular="0.578" shininess="0.719" reflectance="0.047" emission="0.000"/>
+    <material name="M06" rgba="0.9337 0.1339 0.1969 1.0000" specular="0.488" shininess="0.804" reflectance="0.027" emission="0.095"/>
+    <material name="M07" rgba="0.1482 0.9628 0.3173 1.0000" specular="0.452" shininess="0.830" reflectance="0.018" emission="0.654"/>
+    <material name="M08" rgba="0.9723 0.9909 0.9909 1.0000" specular="0.330" shininess="0.660" reflectance="0.000" emission="0.204"/>
+    <material name="M09" rgba="0.1175 0.1482 0.1727 1.0000" specular="0.426" shininess="0.694" reflectance="0.017" emission="0.000"/>
+    <material name="M10" rgba="0.9188 0.3590 0.1610 1.0000" specular="0.527" shininess="0.719" reflectance="0.037" emission="0.000"/>
+    <material name="M11" rgba="0.1114 0.4469 0.8503 1.0000" specular="0.527" shininess="0.719" reflectance="0.037" emission="0.000"/>
+    <material name="M12" rgba="0.8222 0.6124 0.3081 1.0000" specular="0.815" shininess="0.719" reflectance="0.096" emission="0.000"/>
+    <material name="M13" rgba="0.9909 0.8164 0.1389 1.0000" specular="0.347" shininess="0.719" reflectance="0.000" emission="0.000"/>
+    <material name="M14" rgba="0.4587 0.7493 0.8164 1.0000" specular="0.347" shininess="0.719" reflectance="0.000" emission="0.000"/>
+    <mesh name="Joint_00_M00" file="Joint_00_M00.obj" inertia="shell"/>
+    <mesh name="Joint_00_M01" file="Joint_00_M01.obj" inertia="shell"/>
+    <mesh name="Joint_00_M02" file="Joint_00_M02.obj" inertia="shell"/>
+    <mesh name="Joint_00_M03" file="Joint_00_M03.obj" inertia="shell"/>
+    <mesh name="Joint_00_M04" file="Joint_00_M04.obj" inertia="shell"/>
+    <mesh name="Joint_00_M05" file="Joint_00_M05.obj" inertia="shell"/>
+    <mesh name="Joint_00_M06" file="Joint_00_M06.obj" inertia="shell"/>
+    <mesh name="Joint_00_M07" file="Joint_00_M07.obj" inertia="shell"/>
+    <mesh name="Joint_00_M08" file="Joint_00_M08.obj" inertia="shell"/>
+    <mesh name="Joint_00_M09" file="Joint_00_M09.obj" inertia="shell"/>
+    <mesh name="Joint_00_M12" file="Joint_00_M12.obj" inertia="shell"/>
+    <mesh name="Joint_00_M13" file="Joint_00_M13.obj" inertia="shell"/>
+    <mesh name="Joint_01_M00" file="Joint_01_M00.obj" inertia="shell"/>
+    <mesh name="Joint_01_M01" file="Joint_01_M01.obj" inertia="shell"/>
+    <mesh name="Joint_01_M02" file="Joint_01_M02.obj" inertia="shell"/>
+    <mesh name="Joint_01_M03" file="Joint_01_M03.obj" inertia="shell"/>
+    <mesh name="Joint_01_M05" file="Joint_01_M05.obj" inertia="shell"/>
+    <mesh name="Joint_02_M01" file="Joint_02_M01.obj" inertia="shell"/>
+    <mesh name="Joint_02_M02" file="Joint_02_M02.obj" inertia="shell"/>
+    <mesh name="Joint_02_M03" file="Joint_02_M03.obj" inertia="shell"/>
+    <mesh name="Joint_03_M01" file="Joint_03_M01.obj" inertia="shell"/>
+    <mesh name="Joint_03_M02" file="Joint_03_M02.obj" inertia="shell"/>
+    <mesh name="Joint_03_M03" file="Joint_03_M03.obj" inertia="shell"/>
+    <mesh name="Joint_03_M10" file="Joint_03_M10.obj" inertia="shell"/>
+    <mesh name="Joint_04_M01" file="Joint_04_M01.obj" inertia="shell"/>
+    <mesh name="Joint_04_M02" file="Joint_04_M02.obj" inertia="shell"/>
+    <mesh name="Joint_04_M03" file="Joint_04_M03.obj" inertia="shell"/>
+    <mesh name="Joint_04_M04" file="Joint_04_M04.obj" inertia="shell"/>
+    <mesh name="Joint_04_M09" file="Joint_04_M09.obj" inertia="shell"/>
+    <mesh name="Joint_04_M10" file="Joint_04_M10.obj" inertia="shell"/>
+    <mesh name="Joint_05_M01" file="Joint_05_M01.obj" inertia="shell"/>
+    <mesh name="Joint_05_M02" file="Joint_05_M02.obj" inertia="shell"/>
+    <mesh name="Joint_05_M03" file="Joint_05_M03.obj" inertia="shell"/>
+    <mesh name="Joint_05_M10" file="Joint_05_M10.obj" inertia="shell"/>
+    <mesh name="Joint_06_M03" file="Joint_06_M03.obj" inertia="shell"/>
+    <mesh name="Joint_07_M00" file="Joint_07_M00.obj" inertia="shell"/>
+    <mesh name="Joint_07_M01" file="Joint_07_M01.obj" inertia="shell"/>
+    <mesh name="Joint_07_M02" file="Joint_07_M02.obj" inertia="shell"/>
+    <mesh name="Joint_07_M03" file="Joint_07_M03.obj" inertia="shell"/>
+    <mesh name="Joint_07_M04" file="Joint_07_M04.obj" inertia="shell"/>
+    <mesh name="Joint_07_M05" file="Joint_07_M05.obj" inertia="shell"/>
+    <mesh name="Joint_07_M11" file="Joint_07_M11.obj" inertia="shell"/>
+    <mesh name="Joint_08_M02" file="Joint_08_M02.obj" inertia="shell"/>
+    <mesh name="Joint_09_M01" file="Joint_09_M01.obj" inertia="shell"/>
+    <mesh name="Joint_09_M02" file="Joint_09_M02.obj" inertia="shell"/>
+    <mesh name="Joint_09_M03" file="Joint_09_M03.obj" inertia="shell"/>
+    <mesh name="Joint_10_M02" file="Joint_10_M02.obj" inertia="shell"/>
+    <mesh name="Joint_11_M01" file="Joint_11_M01.obj" inertia="shell"/>
+    <mesh name="Joint_11_M02" file="Joint_11_M02.obj" inertia="shell"/>
+    <mesh name="Joint_11_M03" file="Joint_11_M03.obj" inertia="shell"/>
+    <mesh name="Joint_12_M02" file="Joint_12_M02.obj" inertia="shell"/>
+    <mesh name="Joint_13_M01" file="Joint_13_M01.obj" inertia="shell"/>
+    <mesh name="Joint_13_M02" file="Joint_13_M02.obj" inertia="shell"/>
+    <mesh name="Joint_13_M03" file="Joint_13_M03.obj" inertia="shell"/>
+    <mesh name="Joint_14_M02" file="Joint_14_M02.obj" inertia="shell"/>
+    <mesh name="Joint_15_M01" file="Joint_15_M01.obj" inertia="shell"/>
+    <mesh name="Joint_15_M02" file="Joint_15_M02.obj" inertia="shell"/>
+    <mesh name="Joint_15_M03" file="Joint_15_M03.obj" inertia="shell"/>
+  </asset>
+  <worldbody>
+    <body name="robot_base" pos="0 0 0" quat="1 0 0 0">
+      <freejoint name="floating_base_joint"/>
+      <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+      <body name="Joint_00" pos="0.000000 0.000000 0.000000" quat="0.707107 0.707107 0.000000 0.000000">
+        <geom name="vis_Joint_00_M00" class="visual" type="mesh" mesh="Joint_00_M00" material="M00"/>
+        <geom name="vis_Joint_00_M01" class="visual" type="mesh" mesh="Joint_00_M01" material="M01"/>
+        <geom name="vis_Joint_00_M02" class="visual" type="mesh" mesh="Joint_00_M02" material="M02"/>
+        <geom name="vis_Joint_00_M03" class="visual" type="mesh" mesh="Joint_00_M03" material="M03"/>
+        <geom name="vis_Joint_00_M04" class="visual" type="mesh" mesh="Joint_00_M04" material="M04"/>
+        <geom name="vis_Joint_00_M05" class="visual" type="mesh" mesh="Joint_00_M05" material="M05"/>
+        <geom name="vis_Joint_00_M06" class="visual" type="mesh" mesh="Joint_00_M06" material="M06"/>
+        <geom name="vis_Joint_00_M07" class="visual" type="mesh" mesh="Joint_00_M07" material="M07"/>
+        <geom name="vis_Joint_00_M08" class="visual" type="mesh" mesh="Joint_00_M08" material="M08"/>
+        <geom name="vis_Joint_00_M09" class="visual" type="mesh" mesh="Joint_00_M09" material="M09"/>
+        <geom name="vis_Joint_00_M12" class="visual" type="mesh" mesh="Joint_00_M12" material="M12"/>
+        <geom name="vis_Joint_00_M13" class="visual" type="mesh" mesh="Joint_00_M13" material="M13"/>
+        <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+        <body name="Joint_01" pos="-0.150000 0.600000 0.000000" quat="1.000000 0.000000 0.000000 0.000000">
+          <joint name="lift_joint" type="slide" axis="0 1 0" range="0.0 0.90" damping="20.0"/>
+          <geom name="vis_Joint_01_M00" class="visual" type="mesh" mesh="Joint_01_M00" material="M00"/>
+          <geom name="vis_Joint_01_M01" class="visual" type="mesh" mesh="Joint_01_M01" material="M01"/>
+          <geom name="vis_Joint_01_M02" class="visual" type="mesh" mesh="Joint_01_M02" material="M02"/>
+          <geom name="vis_Joint_01_M03" class="visual" type="mesh" mesh="Joint_01_M03" material="M03"/>
+          <geom name="vis_Joint_01_M05" class="visual" type="mesh" mesh="Joint_01_M05" material="M05"/>
+          <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+          <body name="Joint_02" pos="-0.133000 0.353000 0.000000" quat="0.994522 0.000000 0.104528 0.000000">
+            <joint name="arm_j1" type="hinge" axis="0 1 0" range="-3.14159 3.14159" damping="2.0"/>
+            <geom name="vis_Joint_02_M01" class="visual" type="mesh" mesh="Joint_02_M01" material="M01"/>
+            <geom name="vis_Joint_02_M02" class="visual" type="mesh" mesh="Joint_02_M02" material="M02"/>
+            <geom name="vis_Joint_02_M03" class="visual" type="mesh" mesh="Joint_02_M03" material="M03"/>
+            <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+            <body name="Joint_03" pos="0.000000 0.157000 0.000000" quat="0.999048 0.000000 0.000000 0.043619">
+              <joint name="arm_j2" type="hinge" axis="0 0 1" range="-3.14159 3.14159" damping="2.0"/>
+              <geom name="vis_Joint_03_M01" class="visual" type="mesh" mesh="Joint_03_M01" material="M01"/>
+              <geom name="vis_Joint_03_M02" class="visual" type="mesh" mesh="Joint_03_M02" material="M02"/>
+              <geom name="vis_Joint_03_M03" class="visual" type="mesh" mesh="Joint_03_M03" material="M03"/>
+              <geom name="vis_Joint_03_M10" class="visual" type="mesh" mesh="Joint_03_M10" material="M10"/>
+              <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+              <body name="Joint_04" pos="-0.285000 0.420000 0.000000" quat="0.994522 -0.000000 -0.000000 0.104528">
+                <joint name="arm_j3" type="hinge" axis="0 0 1" range="-2.85 2.85" damping="1.5"/>
+                <geom name="vis_Joint_04_M01" class="visual" type="mesh" mesh="Joint_04_M01" material="M01"/>
+                <geom name="vis_Joint_04_M02" class="visual" type="mesh" mesh="Joint_04_M02" material="M02"/>
+                <geom name="vis_Joint_04_M03" class="visual" type="mesh" mesh="Joint_04_M03" material="M03"/>
+                <geom name="vis_Joint_04_M04" class="visual" type="mesh" mesh="Joint_04_M04" material="M04"/>
+                <geom name="vis_Joint_04_M09" class="visual" type="mesh" mesh="Joint_04_M09" material="M09"/>
+                <geom name="vis_Joint_04_M10" class="visual" type="mesh" mesh="Joint_04_M10" material="M10"/>
+                <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+                <body name="Joint_05" pos="-0.202000 -0.370000 -0.000000" quat="0.989016 0.000000 -0.000000 -0.147809">
+                  <joint name="arm_j4" type="hinge" axis="0 0 1" range="-3.14159 3.14159" damping="1.5"/>
+                  <geom name="vis_Joint_05_M01" class="visual" type="mesh" mesh="Joint_05_M01" material="M01"/>
+                  <geom name="vis_Joint_05_M02" class="visual" type="mesh" mesh="Joint_05_M02" material="M02"/>
+                  <geom name="vis_Joint_05_M03" class="visual" type="mesh" mesh="Joint_05_M03" material="M03"/>
+                  <geom name="vis_Joint_05_M10" class="visual" type="mesh" mesh="Joint_05_M10" material="M10"/>
+                  <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+                  <body name="Joint_06" pos="-0.000000 -0.095000 0.051000" quat="0.999558 0.000000 -0.029715 0.000000">
+                    <joint name="arm_j5" type="hinge" axis="0 1 0" range="-3.14159 3.14159" damping="1.0"/>
+                    <geom name="vis_Joint_06_M03" class="visual" type="mesh" mesh="Joint_06_M03" material="M03"/>
+                    <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+                    <body name="Joint_07" pos="-0.109000 -0.000000 -0.000000" quat="1.000000 0.000000 -0.000000 -0.000000">
+                      <joint name="arm_j6" type="hinge" axis="1 0 0" range="-3.14159 3.14159" damping="1.0"/>
+                      <geom name="vis_Joint_07_M00" class="visual" type="mesh" mesh="Joint_07_M00" material="M00"/>
+                      <geom name="vis_Joint_07_M01" class="visual" type="mesh" mesh="Joint_07_M01" material="M01"/>
+                      <geom name="vis_Joint_07_M02" class="visual" type="mesh" mesh="Joint_07_M02" material="M02"/>
+                      <geom name="vis_Joint_07_M03" class="visual" type="mesh" mesh="Joint_07_M03" material="M03"/>
+                      <geom name="vis_Joint_07_M04" class="visual" type="mesh" mesh="Joint_07_M04" material="M04"/>
+                      <geom name="vis_Joint_07_M05" class="visual" type="mesh" mesh="Joint_07_M05" material="M05"/>
+                      <geom name="vis_Joint_07_M11" class="visual" type="mesh" mesh="Joint_07_M11" material="M11"/>
+                      <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+                      <site name="spray_tcp" pos="-0.362 0.013 0.003" size="0.015" rgba="1 0.2 0.2 0.0"/>
+                      <geom name="vis_spray_fan" class="visual" type="box" pos="-0.487 0.013 0.003" size="0.125 0.140 0.006" rgba="0.96 0.98 1.0 0.0"/>
+                    </body>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+        <body name="Joint_08" pos="-0.265000 0.170000 0.239000" quat="1.000000 0.000000 0.000000 0.000000">
+          <joint name="steer_1" type="hinge" axis="0 1 0" range="-3.14159 3.14159" damping="1.0"/>
+          <geom name="vis_Joint_08_M02" class="visual" type="mesh" mesh="Joint_08_M02" material="M02"/>
+          <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+          <body name="Joint_09" pos="0.000000 -0.081000 0.000000" quat="1.000000 0.000000 0.000000 0.000000">
+            <joint name="drive_1" type="hinge" axis="0 0 1" damping="0.2"/>
+            <geom name="vis_Joint_09_M01" class="visual" type="mesh" mesh="Joint_09_M01" material="M01"/>
+            <geom name="vis_Joint_09_M02" class="visual" type="mesh" mesh="Joint_09_M02" material="M02"/>
+            <geom name="vis_Joint_09_M03" class="visual" type="mesh" mesh="Joint_09_M03" material="M03"/>
+            <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+          </body>
+        </body>
+        <body name="Joint_10" pos="-0.265000 0.170000 -0.239000" quat="1.000000 0.000000 0.000000 0.000000">
+          <joint name="steer_2" type="hinge" axis="0 1 0" range="-3.14159 3.14159" damping="1.0"/>
+          <geom name="vis_Joint_10_M02" class="visual" type="mesh" mesh="Joint_10_M02" material="M02"/>
+          <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+          <body name="Joint_11" pos="0.000000 -0.081000 0.000000" quat="1.000000 0.000000 0.000000 0.000000">
+            <joint name="drive_2" type="hinge" axis="0 0 1" damping="0.2"/>
+            <geom name="vis_Joint_11_M01" class="visual" type="mesh" mesh="Joint_11_M01" material="M01"/>
+            <geom name="vis_Joint_11_M02" class="visual" type="mesh" mesh="Joint_11_M02" material="M02"/>
+            <geom name="vis_Joint_11_M03" class="visual" type="mesh" mesh="Joint_11_M03" material="M03"/>
+            <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+          </body>
+        </body>
+        <body name="Joint_12" pos="0.265000 0.170000 0.239000" quat="1.000000 0.000000 0.000000 0.000000">
+          <joint name="steer_3" type="hinge" axis="0 1 0" range="-3.14159 3.14159" damping="1.0"/>
+          <geom name="vis_Joint_12_M02" class="visual" type="mesh" mesh="Joint_12_M02" material="M02"/>
+          <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+          <body name="Joint_13" pos="0.000000 -0.081000 0.000000" quat="1.000000 0.000000 0.000000 0.000000">
+            <joint name="drive_3" type="hinge" axis="0 0 1" damping="0.2"/>
+            <geom name="vis_Joint_13_M01" class="visual" type="mesh" mesh="Joint_13_M01" material="M01"/>
+            <geom name="vis_Joint_13_M02" class="visual" type="mesh" mesh="Joint_13_M02" material="M02"/>
+            <geom name="vis_Joint_13_M03" class="visual" type="mesh" mesh="Joint_13_M03" material="M03"/>
+            <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+          </body>
+        </body>
+        <body name="Joint_14" pos="0.265000 0.170000 -0.239000" quat="1.000000 0.000000 0.000000 0.000000">
+          <joint name="steer_4" type="hinge" axis="0 1 0" range="-3.14159 3.14159" damping="1.0"/>
+          <geom name="vis_Joint_14_M02" class="visual" type="mesh" mesh="Joint_14_M02" material="M02"/>
+          <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+          <body name="Joint_15" pos="0.000000 -0.081000 0.000000" quat="1.000000 0.000000 0.000000 0.000000">
+            <joint name="drive_4" type="hinge" axis="0 0 1" damping="0.2"/>
+            <geom name="vis_Joint_15_M01" class="visual" type="mesh" mesh="Joint_15_M01" material="M01"/>
+            <geom name="vis_Joint_15_M02" class="visual" type="mesh" mesh="Joint_15_M02" material="M02"/>
+            <geom name="vis_Joint_15_M03" class="visual" type="mesh" mesh="Joint_15_M03" material="M03"/>
+            <inertial pos="0 0 0" mass="1.0" diaginertia="0.05 0.05 0.05"/>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>
