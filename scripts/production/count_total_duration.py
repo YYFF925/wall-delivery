@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -46,15 +47,22 @@ def _dir_size_bytes(path: Path) -> int:
 
 
 def _probe_mp4_duration_and_frames(mp4: Path) -> tuple[float, int]:
-    out = subprocess.check_output(
-        [
-            "ffprobe", "-v", "error", "-select_streams", "v:0",
-            "-show_entries", "stream=nb_frames,duration",
-            "-of", "json", str(mp4),
-        ],
-        text=True,
-        stderr=subprocess.STDOUT,
-    )
+    creationflags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+    try:
+        out = subprocess.check_output(
+            [
+                "ffprobe", "-v", "error", "-select_streams", "v:0",
+                "-show_entries", "stream=nb_frames,duration",
+                "-of", "json", str(mp4),
+            ],
+            text=True,
+            stderr=subprocess.STDOUT,
+            creationflags=creationflags,
+        )
+    except FileNotFoundError as e:
+        raise RuntimeError(
+            "ffprobe not found in PATH. Install FFmpeg (including ffprobe) and ensure it is on PATH."
+        ) from e
     streams = json.loads(out).get("streams", [])
     if not streams:
         raise RuntimeError(f"No video stream in {mp4}")

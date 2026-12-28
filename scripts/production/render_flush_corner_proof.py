@@ -9,17 +9,21 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-import cv2
-import mujoco
-import numpy as np
-from PIL import Image
-
 PROD_DIR = Path(__file__).resolve().parent
 SCRIPTS_DIR = PROD_DIR.parent
 ROOT = SCRIPTS_DIR.parent
 for _p in (str(PROD_DIR), str(SCRIPTS_DIR)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
+
+import gl_backend
+
+gl_backend.configure_mujoco_gl_env()
+
+import cv2
+import mujoco
+import numpy as np
+from PIL import Image
 
 from vertical_spray_planner import (
     DynamicPaintWall3D,
@@ -44,7 +48,7 @@ def _render_triptych(
     data = mujoco.MjData(model)
     fb_qadr = int(model.jnt_qposadr[mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "floating_base_joint")])
     renderer = mujoco.Renderer(model, height=270, width=480, max_geom=8000)
-    renderer._gl_context.make_current()
+    gl_backend.make_context_current(renderer)
     pw.upload_if_dirty(renderer._mjr_context)
     opt = mujoco.MjvOption()
     opt.geomgroup[0] = 1

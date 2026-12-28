@@ -22,6 +22,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import socket
 import threading
 import time
@@ -41,15 +42,33 @@ _PORT = 8766
 
 
 def _lan_ips() -> list[str]:
-    ips = set()
+    ips: set[str] = set()
+    outbound_ip = ""
+    for probe in ("223.5.5.5", "114.114.114.114"):
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.settimeout(0.5)
+            try:
+                s.connect((probe, 80))
+                cand = str(s.getsockname()[0])
+                if cand and not cand.startswith(("127.", "169.254.", "0.")):
+                    outbound_ip = cand
+                    ips.add(cand)
+                    break
+            finally:
+                s.close()
+        except Exception:
+            continue
     try:
         for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
-            ip = info[4][0]
-            if not ip.startswith("127."):
+            ip = str(info[4][0])
+            if ip and not ip.startswith(("127.", "169.254.", "0.")):
                 ips.add(ip)
     except Exception:
         pass
-    return sorted(ips) or ["127.0.0.1"]
+    if not ips:
+        return ["127.0.0.1"]
+    return sorted(ips, key=lambda x: (0 if (outbound_ip and x == outbound_ip) else 1, x))
 
 
 def _valid_pack_name(name: str) -> bool:
@@ -497,11 +516,28 @@ def main() -> None:
     print(f"  认证账号: {_AUTH_USER} / (已启用 Basic Auth)")
     for ip in ips:
         print(f"  汇总上传地址 (填入工作机 machine_config.json 的 upload_target): http://{ip}:{args.port}")
-    print("  [提示] 首次启动如弹出 Windows 防火墙提示，请勾选“允许访问”以放行 8766 端口。")
+    if os.name == "nt":
+        print("  [提示] 首次启动如弹出 Windows 防火墙提示，请勾选“允许访问”以放行 8766 端口。")
+    else:
+        print("  [提示] 请确保系统防火墙已放行 8766/tcp 端口。")
     print("=" * 64, flush=True)
+    stop_event = threading.Event()
+
+    def _handle_sig(signum, frame) -> None:
+        if not stop_event.is_set():
+            stop_event.set()
+            threading.Thread(target=server.shutdown, daemon=True).start()
+
+    try:
+        signal.signal(signal.SIGTERM, _handle_sig)
+    except (ValueError, OSError, AttributeError):
+        pass
     try:
         server.serve_forever()
     except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
         print("\nCollector server stopped.")
 
 

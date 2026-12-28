@@ -15,9 +15,21 @@ from __future__ import annotations
 
 import argparse
 import math
+import sys
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+_SCRIPTS_DIR = Path(__file__).resolve().parent
+_PROD_DIR = _SCRIPTS_DIR / "production"
+for _p in (str(_PROD_DIR), str(_SCRIPTS_DIR)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import gl_backend
+import platform_hw
+
+gl_backend.configure_mujoco_gl_env()
 
 import cv2
 import mujoco
@@ -940,10 +952,7 @@ def _compose_2x2(tiles: list[tuple[str, np.ndarray]], out_path: Path) -> None:
     tw, th, hh = 960, 540, 36
     canvas = Image.new("RGB", (tw * 2 + 12, (th + hh) * 2 + 12), (22, 24, 28))
     draw = ImageDraw.Draw(canvas)
-    try:
-        font = ImageFont.truetype("arial.ttf", 20)
-    except Exception:
-        font = ImageFont.load_default()
+    font = platform_hw.find_system_font(20)
     for idx, (label, img) in enumerate(tiles):
         r, c = divmod(idx, 2)
         x0 = 4 + c * (tw + 4)
@@ -961,6 +970,7 @@ def main() -> None:
     parser.add_argument("--check-only", action="store_true", help="Render progression & 6-cam check PNGs only")
     parser.add_argument("--scene-3m2", action="store_true", help="Use 3.15 m standard-ceiling baked scene variant")
     parser.add_argument("--edge-slow", action="store_true", help="Complete corner-start 3-bay 2.5x slow workflow on 3.15 m wall")
+    parser.add_argument("--encoder", default="auto", help="Video encoder (auto, h264_nvenc, h264_vaapi, h264_qsv, h264_amf, h264_mf, libx264)")
     args = parser.parse_args()
 
     enable_mist = not args.no_mist
@@ -1063,7 +1073,7 @@ def main() -> None:
         t_s: float,
     ) -> np.ndarray:
         if paint_wall is not None:
-            renderer._gl_context.make_current()
+            gl_backend.make_context_current(renderer)
             paint_wall.upload_if_dirty(renderer._mjr_context)
         renderer.update_scene(data, camera=cam, scene_option=opt)
         if enable_mist:
@@ -1072,15 +1082,15 @@ def main() -> None:
 
     # Upload initial raw texture to BOTH renderer contexts
     if paint_wall is not None:
-        r_grid._gl_context.make_current()
+        gl_backend.make_context_current(r_grid)
         paint_wall.dirty = True
         paint_wall.upload_if_dirty(r_grid._mjr_context)
-        r_close._gl_context.make_current()
+        gl_backend.make_context_current(r_close)
         paint_wall.dirty = True
         paint_wall.upload_if_dirty(r_close._mjr_context)
 
-    w_6cam = None if args.check_only else FFmpegPipeWriter(OUT_6CAM_MP4, GRID_W, GRID_H, fps=FPS, is_depth=False, use_nvenc=True, crf_or_cq=22)
-    w_close = None if args.check_only else FFmpegPipeWriter(OUT_CLOSEUP_MP4, CLOSEUP_W, CLOSEUP_H, fps=FPS, is_depth=False, use_nvenc=True, crf_or_cq=21)
+    w_6cam = None if args.check_only else FFmpegPipeWriter(OUT_6CAM_MP4, GRID_W, GRID_H, fps=FPS, is_depth=False, encoder=args.encoder, crf_or_cq=22)
+    w_close = None if args.check_only else FFmpegPipeWriter(OUT_CLOSEUP_MP4, CLOSEUP_W, CLOSEUP_H, fps=FPS, is_depth=False, encoder=args.encoder, crf_or_cq=21)
 
     prog_tiles: list[tuple[str, np.ndarray]] = []
     spray_alpha = 0.0
@@ -1118,10 +1128,10 @@ def main() -> None:
 
         # Make sure BOTH contexts refresh when paint changed
         if paint_wall is not None and paint_wall.dirty:
-            r_close._gl_context.make_current()
+            gl_backend.make_context_current(r_close)
             paint_wall.upload_if_dirty(r_close._mjr_context)
             paint_wall.dirty = True
-            r_grid._gl_context.make_current()
+            gl_backend.make_context_current(r_grid)
             paint_wall.upload_if_dirty(r_grid._mjr_context)
 
         # Render 720p closeup (cam 0 = wrist_shoulder; wide_check_set uses follow view)

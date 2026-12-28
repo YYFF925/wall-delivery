@@ -17,10 +17,22 @@ import json
 import math
 import shutil
 import subprocess
+import sys
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
+
+_SCRIPTS_DIR = Path(__file__).resolve().parent
+_PROD_DIR = _SCRIPTS_DIR / "production"
+for _p in (str(_PROD_DIR), str(_SCRIPTS_DIR)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import gl_backend
+import platform_hw
+
+gl_backend.configure_mujoco_gl_env()
 
 import cv2
 import mujoco
@@ -616,11 +628,11 @@ def _build_6cam_preview_mp4(dataset_dir: Path, out_mp4: Path) -> None:
     ]
     fp.append("[v0][v1][v2][v3][v4][v5]xstack=inputs=6:layout=0_0|640_0|1280_0|0_360|640_360|1280_360[vout]")
     cmd = ["ffmpeg", "-y", "-loglevel", "error", *inputs, "-filter_complex", ";".join(fp), "-map", "[vout]", "-c:v", "libx264", "-preset", "fast", "-crf", "23", "-pix_fmt", "yuv420p", "-r", str(FPS), "-fps_mode", "cfr", "-movflags", "+faststart", str(out_mp4)]
-    res = subprocess.run(cmd, capture_output=True, text=True)
+    res = subprocess.run(cmd, capture_output=True, text=True, creationflags=platform_hw.subprocess_creationflags())
     if res.returncode != 0:
         fp2 = [f"[{i}:v]scale=640:360[v{i}]" for i in range(6)]
         fp2.append("[v0][v1][v2][v3][v4][v5]xstack=inputs=6:layout=0_0|640_0|1280_0|0_360|640_360|1280_360[vout]")
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *inputs, "-filter_complex", ";".join(fp2), "-map", "[vout]", "-c:v", "libx264", "-preset", "fast", "-crf", "23", "-pix_fmt", "yuv420p", "-r", str(FPS), "-fps_mode", "cfr", "-movflags", "+faststart", str(out_mp4)], check=True)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *inputs, "-filter_complex", ";".join(fp2), "-map", "[vout]", "-c:v", "libx264", "-preset", "fast", "-crf", "23", "-pix_fmt", "yuv420p", "-r", str(FPS), "-fps_mode", "cfr", "-movflags", "+faststart", str(out_mp4)], check=True, creationflags=platform_hw.subprocess_creationflags())
 
 
 def _save_filmstrip(snapshots: list[tuple[str, dict[str, np.ndarray]]], out_png: Path) -> None:
@@ -628,10 +640,7 @@ def _save_filmstrip(snapshots: list[tuple[str, dict[str, np.ndarray]]], out_png:
     hdr_h, row_lbl_w = 30, 150
     canvas = Image.new("RGB", (row_lbl_w + len(CAM_NAMES) * (tw + 4) + 4, hdr_h + len(snapshots) * (th + 4) + 4), (20, 22, 26))
     draw = ImageDraw.Draw(canvas)
-    try:
-        font = ImageFont.truetype("arial.ttf", 16)
-    except Exception:
-        font = ImageFont.load_default()
+    font = platform_hw.find_system_font(16)
     for ci, cname in enumerate(CAM_NAMES):
         draw.text((row_lbl_w + 4 + ci * (tw + 4) + 8, 6), cname, fill=(235, 240, 245), font=font)
     for ri, (label, fdict) in enumerate(snapshots):
@@ -648,6 +657,7 @@ def main() -> None:
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--plan-only", action="store_true", help="Only verify IK accuracy and exit")
+    parser.add_argument("--encoder", default="auto", help="Video encoder (auto, h264_nvenc, h264_vaapi, h264_qsv, h264_amf, h264_mf, libx264)")
     args = parser.parse_args()
 
     t_all = time.perf_counter()
@@ -694,11 +704,11 @@ def main() -> None:
     opt.geomgroup[3] = 0
 
     rgb_writers = {
-        c: FFmpegPipeWriter(DATASET_DIR / "videos" / f"observation.images.{c}" / "chunk-000" / "file-000.mp4", WIDTH, HEIGHT, fps=FPS, is_depth=False, use_nvenc=True, crf_or_cq=23)
+        c: FFmpegPipeWriter(DATASET_DIR / "videos" / f"observation.images.{c}" / "chunk-000" / "file-000.mp4", WIDTH, HEIGHT, fps=FPS, is_depth=False, encoder=args.encoder, crf_or_cq=23)
         for c in CAM_NAMES
     }
     dep_writers = {
-        c: FFmpegPipeWriter(DATASET_DIR / "videos" / f"observation.images.{c}_depth" / "chunk-000" / "file-000.mp4", WIDTH, HEIGHT, fps=FPS, is_depth=True, use_nvenc=False, crf_or_cq=18)
+        c: FFmpegPipeWriter(DATASET_DIR / "videos" / f"observation.images.{c}_depth" / "chunk-000" / "file-000.mp4", WIDTH, HEIGHT, fps=FPS, is_depth=True, encoder="libx264", crf_or_cq=18)
         for c in CAM_NAMES
     }
 

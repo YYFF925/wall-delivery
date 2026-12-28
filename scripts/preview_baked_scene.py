@@ -7,9 +7,21 @@ from __future__ import annotations
 
 import json
 import math
+import sys
 import time
 from pathlib import Path
 from typing import Any
+
+_SCRIPTS_DIR = Path(__file__).resolve().parent
+_PROD_DIR = _SCRIPTS_DIR / "production"
+for _p in (str(_PROD_DIR), str(_SCRIPTS_DIR)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import gl_backend
+import platform_hw
+
+gl_backend.configure_mujoco_gl_env()
 
 import cv2
 import mujoco
@@ -230,10 +242,7 @@ def _make_showcase(tiles: list[tuple[str, Path]], out_path: Path) -> None:
     header_h = 36
     canvas = Image.new("RGB", (tw * 2 + 12, (th + header_h) * 2 + 12), (24, 24, 28))
     draw = ImageDraw.Draw(canvas)
-    try:
-        font = ImageFont.truetype("arial.ttf", 20)
-    except Exception:
-        font = ImageFont.load_default()
+    font = platform_hw.find_system_font(20)
     for idx, (label, path) in enumerate(tiles):
         r, c = divmod(idx, 2)
         x0 = 4 + c * (tw + 4)

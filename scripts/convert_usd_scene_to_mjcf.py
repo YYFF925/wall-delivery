@@ -15,7 +15,13 @@ import shutil
 from pathlib import Path
 
 import numpy as np
-from pxr import Usd, UsdGeom, UsdShade
+try:
+    from pxr import Usd, UsdGeom, UsdShade
+except ImportError as _exc:
+    raise ImportError(
+        "Optional dependency 'usd-core' (pxr) is not installed. "
+        'Install it with: pip install -e ".[usd]" or uv sync --extra usd'
+    ) from _exc
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC_USD = ROOT / "assets" / "scenes" / "interior_baked" / "无标题.usdc"

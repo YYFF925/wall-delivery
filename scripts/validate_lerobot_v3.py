@@ -4,23 +4,44 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+_SCRIPTS_DIR = Path(__file__).resolve().parent
+_PROD_DIR = _SCRIPTS_DIR / "production"
+for _p in (str(_PROD_DIR), str(_SCRIPTS_DIR)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import platform_hw
 
 import numpy as np
 import pyarrow.parquet as pq
 
 
 def _probe_video(mp4_path: Path) -> dict[str, object]:
+    ffprobe_bin = shutil.which("ffprobe")
+    if not ffprobe_bin:
+        raise FileNotFoundError(
+            "ffprobe not found on PATH. Install ffmpeg/ffprobe "
+            "(e.g. apt install ffmpeg, brew install ffmpeg, or winget install Gyan.FFmpeg)."
+        )
     cmd = [
-        "ffprobe", "-v", "error", "-select_streams", "v:0",
+        ffprobe_bin, "-v", "error", "-select_streams", "v:0",
         "-count_packets",
         "-show_entries", "stream=codec_name,width,height,r_frame_rate,nb_read_packets",
         "-of", "json",
         str(mp4_path),
     ]
-    out = subprocess.run(cmd, capture_output=True, text=True, check=True)
+    out = subprocess.run(
+        cmd,
+        capture_output=True,
+        text=True,
+        check=True,
+        creationflags=platform_hw.subprocess_creationflags(),
+    )
     stream = json.loads(out.stdout)["streams"][0]
     return {
         "codec": stream.get("codec_name"),
@@ -85,7 +106,12 @@ def validate(dataset_dir: Path) -> bool:
         if not vpath.exists():
             errors.append(f"Missing video: {vpath}")
             continue
-        meta = _probe_video(vpath)
+        try:
+            meta = _probe_video(vpath)
+        except FileNotFoundError as exc:
+            errors.append(str(exc))
+            print(f"    [FAIL] {key}: {exc}")
+            break
         size_mb = vpath.stat().st_size / (1024 ** 2)
         ok = (
             meta["width"] == info["features"][key]["info"]["video.width"]

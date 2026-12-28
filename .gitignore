@@ -11,3 +11,7 @@ Thumbs.db
 /dist/
 /outputs/
 /datasetTest1.zip
+.tools/
+.pytest_cache/
+output_data/
+*.egg-info/

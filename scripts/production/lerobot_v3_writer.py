@@ -12,6 +12,7 @@ Matches colleague `datasetTest1.zip` schema 1-to-1:
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -80,7 +81,13 @@ def probe_mp4(path: Path) -> dict:
         "-show_entries", "stream=width,height,r_frame_rate,nb_frames,codec_name,pix_fmt,duration",
         "-of", "json", str(path),
     ]
-    out = subprocess.check_output(cmd, text=True, stderr=subprocess.STDOUT)
+    creationflags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+    try:
+        out = subprocess.check_output(cmd, text=True, stderr=subprocess.STDOUT, creationflags=creationflags)
+    except FileNotFoundError as e:
+        raise RuntimeError(
+            "ffprobe not found in PATH. Install FFmpeg (including ffprobe) and ensure it is on PATH."
+        ) from e
     streams = json.loads(out).get("streams", [])
     if not streams:
         raise RuntimeError(f"No video stream in {path}")
