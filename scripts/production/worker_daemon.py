@@ -18,6 +18,7 @@ import argparse
 import base64
 import hashlib
 import http.client
+import ipaddress
 import json
 import os
 import random
@@ -25,6 +26,8 @@ import re
 import shutil
 import signal
 import socket
+import ssl
+import struct
 import subprocess
 import sys
 import threading
@@ -905,9 +908,136 @@ def run_single_episode(
     }
 
 
-def _send_heartbeat(url: str, payload: dict, user: str = "", password: str = "") -> None:
+_FAKE_IP_NETS = (
+    ipaddress.ip_network("198.18.0.0/15"),
+    ipaddress.ip_network("2001:2::/48"),
+)
+_PUBLIC_DNS_CACHE: dict[str, tuple[str, float]] = {}
+_HB_STATE: dict[str, object] = {"ok_logged": False, "last_warn_ts": 0.0}
+
+
+def _is_fake_ip(ip: str) -> bool:
+    """Return True if ip falls inside common proxy Fake-IP ranges (198.18.0.0/15, 2001:2::/48)."""
+    try:
+        addr = ipaddress.ip_address(ip.strip())
+    except ValueError:
+        return False
+    return any(addr in net for net in _FAKE_IP_NETS)
+
+
+def _resolve_public_ipv4(
+    hostname: str,
+    dns_servers: tuple[str, ...] = ("223.5.5.5", "119.29.29.29"),
+    timeout: float = 2.5,
+) -> str:
+    """Minimal stdlib UDP DNS A-record lookup bypassing local Fake-IP stub resolvers."""
+    now = time.time()
+    cached = _PUBLIC_DNS_CACHE.get(hostname)
+    if cached and (now - cached[1]) < 600.0:
+        return cached[0]
+
+    labels = [part.encode("ascii", errors="ignore") for part in hostname.strip(".").split(".") if part]
+    if not labels:
+        return ""
+    txid = os.urandom(2)
+    header = txid + struct.pack("!HHHHH", 0x0100, 1, 0, 0, 0)
+    qname = b"".join(bytes([len(lb)]) + lb for lb in labels) + b"\x00"
+    packet = header + qname + struct.pack("!HH", 1, 1)  # QTYPE=A, QCLASS=IN
+
+    def _skip_name(buf: bytes, pos: int) -> int:
+        while pos < len(buf):
+            length = buf[pos]
+            if length == 0:
+                return pos + 1
+            if (length & 0xC0) == 0xC0:
+                return pos + 2
+            pos += 1 + length
+        return len(buf)
+
+    for server in dns_servers:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.settimeout(timeout)
+        try:
+            sock.sendto(packet, (server, 53))
+            resp, _ = sock.recvfrom(1500)
+            if len(resp) < 12 or resp[:2] != txid:
+                continue
+            ancount = struct.unpack("!H", resp[6:8])[0]
+            offset = _skip_name(resp, 12) + 4
+            for _ in range(ancount):
+                offset = _skip_name(resp, offset)
+                if offset + 10 > len(resp):
+                    break
+                rtype, rclass, _ttl, rdlen = struct.unpack("!HHIH", resp[offset:offset + 10])
+                offset += 10
+                rdata = resp[offset:offset + rdlen]
+                offset += rdlen
+                if rtype == 1 and rclass == 1 and rdlen == 4:
+                    cand = socket.inet_ntoa(rdata)
+                    if not _is_fake_ip(cand):
+                        _PUBLIC_DNS_CACHE[hostname] = (cand, now)
+                        return cand
+        except Exception:
+            continue
+        finally:
+            sock.close()
+    return ""
+
+
+class _DirectIPHTTPSConnection(http.client.HTTPSConnection):
+    """HTTPSConnection that connects TCP to a pinned IP while keeping TLS SNI/cert validation on host."""
+
+    def __init__(self, host: str, connect_ip: str, port: int = 443, timeout: float = 5.0) -> None:
+        self._connect_ip = connect_ip
+        super().__init__(host=host, port=port, timeout=timeout, context=ssl.create_default_context())
+
+    def connect(self) -> None:
+        raw_sock = socket.create_connection((self._connect_ip, self.port), self.timeout, self.source_address)
+        if self._tunnel_host:
+            self.sock = raw_sock
+            self._tunnel()
+        self.sock = self._context.wrap_socket(raw_sock, server_hostname=self.host)
+
+
+def _post_heartbeat_direct(
+    base_url: str,
+    data: bytes,
+    headers: dict[str, str],
+    connect_ip: str,
+    timeout: float = 5.0,
+) -> bool:
+    parsed = urllib.parse.urlsplit(base_url)
+    host = parsed.hostname or ""
+    if not host or not connect_ip:
+        return False
+    is_https = parsed.scheme.lower() == "https"
+    port = parsed.port or (443 if is_https else 80)
+    path = (parsed.path.rstrip("/") + "/api/heartbeat") or "/api/heartbeat"
+    req_headers = dict(headers)
+    req_headers["Host"] = parsed.netloc
+    conn = (
+        _DirectIPHTTPSConnection(host=host, connect_ip=connect_ip, port=port, timeout=timeout)
+        if is_https
+        else http.client.HTTPConnection(host=connect_ip, port=port, timeout=timeout)
+    )
+    try:
+        conn.request("POST", path, body=data, headers=req_headers)
+        resp = conn.getresponse()
+        resp.read()
+        return 200 <= resp.status < 300
+    finally:
+        conn.close()
+
+
+def _send_heartbeat(
+    url: str,
+    payload: dict,
+    user: str = "",
+    password: str = "",
+    resolve_ip: str = "",
+) -> bool:
     if not url:
-        return
+        return False
     data = json.dumps(payload).encode("utf-8")
     headers = {"Content-Type": "application/json"}
     if user:
@@ -916,15 +1046,69 @@ def _send_heartbeat(url: str, payload: dict, user: str = "", password: str = "")
     candidates = [url]
     if url.lower().startswith("https://"):
         candidates.append("http://" + url[8:])
+
+    pinned_ip = resolve_ip.strip()
+    last_err = ""
+
+    def _mark_ok(via: str) -> None:
+        if not _HB_STATE["ok_logged"]:
+            _HB_STATE["ok_logged"] = True
+            print(f"[MONITOR] Heartbeat OK -> {via}", flush=True)
+
+    # 1. Explicit pinned IP: try SNI direct-IP first to avoid Fake-IP timeouts.
+    if pinned_ip:
+        for base in candidates:
+            try:
+                if _post_heartbeat_direct(base, data, headers, pinned_ip, timeout=5.0):
+                    _mark_ok(f"{base} (direct {pinned_ip})")
+                    return True
+            except Exception as exc:
+                last_err = f"{type(exc).__name__}: {exc}"
+                continue
+
+    # 2. Normal system DNS / urllib path.
     for base in candidates:
         try:
             endpoint = base.rstrip("/") + "/api/heartbeat"
             req = urllib.request.Request(endpoint, data=data, headers=headers, method="POST")
-            with urllib.request.urlopen(req, timeout=5.0):
-                return
-        except Exception:
-            # Monitor offline or TLS pending never stops production!
+            with urllib.request.urlopen(req, timeout=5.0) as resp:
+                if 200 <= getattr(resp, "status", 200) < 300:
+                    _mark_ok(base)
+                    return True
+        except Exception as exc:
+            last_err = f"{type(exc).__name__}: {exc}"
             continue
+
+    # 3. Auto-fallback if system DNS resolved hostname to a proxy Fake-IP.
+    if not pinned_ip:
+        parsed = urllib.parse.urlsplit(url)
+        host = parsed.hostname or ""
+        has_fake_ip = False
+        if host:
+            try:
+                for info in socket.getaddrinfo(host, parsed.port or 443, type=socket.SOCK_STREAM):
+                    if _is_fake_ip(str(info[4][0])):
+                        has_fake_ip = True
+                        break
+            except Exception:
+                pass
+        if has_fake_ip:
+            real_ip = _resolve_public_ipv4(host)
+            if real_ip:
+                for base in candidates:
+                    try:
+                        if _post_heartbeat_direct(base, data, headers, real_ip, timeout=5.0):
+                            _mark_ok(f"{base} (auto-direct {real_ip}, bypassed Fake-IP)")
+                            return True
+                    except Exception as exc:
+                        last_err = f"{type(exc).__name__}: {exc}"
+                        continue
+
+    now = time.time()
+    if (now - float(_HB_STATE["last_warn_ts"] or 0.0)) >= 60.0:
+        _HB_STATE["last_warn_ts"] = now
+        print(f"[MONITOR] Heartbeat failed for {url}: {last_err or 'unknown error'}", flush=True)
+    return False
 
 
 def _default_pc_id() -> str:
@@ -1349,6 +1533,7 @@ def main() -> None:
     parser.add_argument("--monitor-url", type=str, default=str(mcfg.get("monitor_url") or ""))
     parser.add_argument("--monitor-user", type=str, default=str(mcfg.get("monitor_user") or ""))
     parser.add_argument("--monitor-pass", type=str, default=str(mcfg.get("monitor_pass") or ""))
+    parser.add_argument("--monitor-resolve-ip", type=str, default=str(mcfg.get("monitor_resolve_ip") or ""), help="Optional pinned public IP for monitor SNI direct-IP connect (bypasses Fake-IP TUN proxies)")
     parser.add_argument("--upload-target", type=str, default=str(mcfg.get("upload_target") or ""))
     parser.add_argument("--upload-user", type=str, default=str(mcfg.get("upload_user") or mcfg.get("monitor_user") or "kelan"))
     parser.add_argument("--upload-pass", type=str, default=str(mcfg.get("upload_pass") or mcfg.get("monitor_pass") or "kelan@123"))
@@ -1570,6 +1755,7 @@ def main() -> None:
     for _we in worker_encoders:
         enc_counts[_we] = enc_counts.get(_we, 0) + 1
     enc_plan_str = " + ".join(f"{cnt} {name}" for name, cnt in enc_counts.items())
+    actual_encoder_summary = " + ".join(f"{cnt}x{name}" for name, cnt in enc_counts.items())
     print(f"Started {n_workers} workers ({enc_plan_str}; GL={hw['gl_backend']}). Press Ctrl+C to stop gracefully.")
     metrics_sampler = platform_hw.SystemMetricsSampler()
     drain_start_ts: float | None = None
@@ -1643,7 +1829,7 @@ def main() -> None:
                 "gpu_vendor": hw.get("gpu_vendor", ""),
                 "gpu_count": hw.get("gpu_count", 0),
                 "gl_backend": hw.get("gl_backend", ""),
-                "encoder_summary": hw.get("encoder_summary", ""),
+                "encoder_summary": actual_encoder_summary,
                 "cpu_name": hw.get("cpu_name", ""),
                 "cpu_threads": hw["cpu_logical"],
                 **sys_m,
@@ -1674,7 +1860,13 @@ def main() -> None:
             st_pc = out_root / f"status_{args.pc_id}.json"
             _atomic_write_text(st_pc, json.dumps({k: v for k, v in hb.items() if k != "preview_b64"}, indent=2), ignore_errors=True)
             _write_local_status_html(out_root, hb, ready_packs)
-            _send_heartbeat(args.monitor_url, hb, user=args.monitor_user, password=args.monitor_pass)
+            _send_heartbeat(
+                args.monitor_url,
+                hb,
+                user=args.monitor_user,
+                password=args.monitor_pass,
+                resolve_ip=args.monitor_resolve_ip,
+            )
 
             if alive == 0:
                 if upload_target and pending_uploads > 0:

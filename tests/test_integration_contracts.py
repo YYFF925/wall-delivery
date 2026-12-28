@@ -98,5 +98,74 @@ def test_worker_daemon_help_runs_cleanly() -> None:
         pytest.fail(f"worker_daemon.py --help failed (rc={proc.returncode}):\n{err}")
 
     out = proc.stdout
-    for flag in ("--encoder", "--gl-backend", "--gpu-ids"):
+    for flag in ("--encoder", "--gl-backend", "--gpu-ids", "--monitor-resolve-ip"):
         assert flag in out, f"Missing CLI flag {flag} in worker_daemon.py --help"
+
+
+def test_worker_daemon_is_fake_ip() -> None:
+    try:
+        import worker_daemon
+    except ImportError as exc:
+        pytest.skip(f"Optional runtime dep missing for worker_daemon import: {exc}")
+
+    assert worker_daemon._is_fake_ip("198.18.0.82") is True
+    assert worker_daemon._is_fake_ip("198.19.255.254") is True
+    assert worker_daemon._is_fake_ip("2001:2::52") is True
+    assert worker_daemon._is_fake_ip("120.26.197.252") is False
+    assert worker_daemon._is_fake_ip("192.168.1.65") is False
+    assert worker_daemon._is_fake_ip("not-an-ip") is False
+
+
+def test_worker_daemon_send_heartbeat_direct_ip_sni(monkeypatch: pytest.MonkeyPatch) -> None:
+    try:
+        import worker_daemon
+    except ImportError as exc:
+        pytest.skip(f"Optional runtime dep missing for worker_daemon import: {exc}")
+
+    recorded: dict[str, object] = {}
+
+    class _FakeResp:
+        status = 200
+
+        def read(self) -> bytes:
+            return b'{"ok": true}'
+
+    class _FakeConn:
+        def __init__(self, host: str, connect_ip: str, port: int = 443, timeout: float = 5.0) -> None:
+            recorded["host"] = host
+            recorded["connect_ip"] = connect_ip
+            recorded["port"] = port
+
+        def request(self, method: str, path: str, body: bytes = b"", headers: dict[str, str] | None = None) -> None:
+            recorded["method"] = method
+            recorded["path"] = path
+            recorded["body"] = body
+            recorded["headers"] = dict(headers or {})
+
+        def getresponse(self) -> _FakeResp:
+            return _FakeResp()
+
+        def close(self) -> None:
+            recorded["closed"] = True
+
+    monkeypatch.setattr(worker_daemon, "_DirectIPHTTPSConnection", _FakeConn)
+    monkeypatch.setitem(worker_daemon._HB_STATE, "ok_logged", True)
+
+    ok = worker_daemon._send_heartbeat(
+        "https://qiangmian.feiron.top",
+        {"pc_id": "test-pc"},
+        user="kelan",
+        password="secret",
+        resolve_ip="120.26.197.252",
+    )
+    assert ok is True
+    assert recorded["host"] == "qiangmian.feiron.top"
+    assert recorded["connect_ip"] == "120.26.197.252"
+    assert recorded["port"] == 443
+    assert recorded["method"] == "POST"
+    assert recorded["path"] == "/api/heartbeat"
+    hdrs = recorded["headers"]
+    assert isinstance(hdrs, dict)
+    assert hdrs["Host"] == "qiangmian.feiron.top"
+    assert hdrs["Authorization"].startswith("Basic ")
+    assert recorded["closed"] is True
