@@ -18,10 +18,23 @@ from __future__ import annotations
 
 import json
 import math
+import sys
+import tempfile
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
+
+_SCRIPTS_DIR = Path(__file__).resolve().parent
+_PROD_DIR = _SCRIPTS_DIR / "production"
+for _p in (str(_PROD_DIR), str(_SCRIPTS_DIR)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import gl_backend
+import platform_hw
+
+gl_backend.configure_mujoco_gl_env()
 
 import cv2
 import mujoco
@@ -393,11 +406,17 @@ def _make_wall_texture(size: int = 512) -> np.ndarray:
 
 def benchmark_sapien(xml_name: str, save_prefix: str) -> dict[str, Any]:
     import shutil
-    import sapien
-    from sapien.render import RenderTexture2D
+    try:
+        import sapien
+        from sapien.render import RenderTexture2D
+    except ImportError as exc:
+        raise ImportError(
+            "Optional dependency 'sapien' is not installed. "
+            'Install it with: pip install -e ".[sapien]" or uv sync --extra sapien'
+        ) from exc
 
     # Work around SAPIEN Windows C++ std::filesystem Unicode path limitation
-    ascii_stage = Path(r"C:\Users\fei\.gemini\antigravity\brain\49f7e942-6bb7-401f-b47b-377e496667af\scratch\sapien_stage")
+    ascii_stage = Path(tempfile.gettempdir()) / "wall_delivery_sapien_stage"
     ascii_stage.mkdir(parents=True, exist_ok=True)
     shader_root_dst = ascii_stage / "vulkan_shader"
     shader_dst = shader_root_dst / "default"
@@ -427,9 +446,7 @@ def benchmark_sapien(xml_name: str, save_prefix: str) -> dict[str, Any]:
     scene.add_point_light(position=[-1.5, -2.5, 3.6], color=[12.0, 13.0, 15.0], shadow=False)
     scene.add_point_light(position=[1.8, 3.2, 4.2], color=[10.0, 9.8, 9.2], shadow=False)
 
-    # Floor & walls with procedural textures (stage in pure-ASCII dir to avoid SAPIEN Windows Unicode path bug)
-    ascii_stage = Path(r"C:\Users\fei\.gemini\antigravity\brain\49f7e942-6bb7-401f-b47b-377e496667af\scratch\sapien_stage")
-    ascii_stage.mkdir(parents=True, exist_ok=True)
+    # Floor & walls with procedural textures (stage in temp dir to avoid SAPIEN Windows Unicode path bug)
     floor_tex_path = ascii_stage / "_tmp_floor_tex.png"
     wall_tex_path = ascii_stage / "_tmp_wall_tex.png"
     Image.fromarray(_make_concrete_texture(512)).save(floor_tex_path)
@@ -610,14 +627,15 @@ def _build_compare_sheet() -> None:
         ("Spray - MuJoCo 4.2 OpenGL (720p)", OUT_DIR / "spray_mujoco_720p.png"),
         ("Spray - SAPIEN 3 Vulkan PBR (720p)", OUT_DIR / "spray_sapien_pbr_720p.png"),
     ]
+    missing = [str(p.name) for _, p in tiles if not p.exists()]
+    if missing:
+        print(f"[skip] Skipping side-by-side compare sheet; missing renders: {', '.join(missing)}")
+        return
     tw, th = 960, 540
     header_h = 36
     canvas = Image.new("RGB", (tw * 2 + 12, (th + header_h) * 2 + 12), (24, 24, 28))
     draw = ImageDraw.Draw(canvas)
-    try:
-        font = ImageFont.truetype("arial.ttf", 20)
-    except Exception:
-        font = ImageFont.load_default()
+    font = platform_hw.find_system_font(20)
 
     for idx, (label, path) in enumerate(tiles):
         r, c = divmod(idx, 2)
@@ -635,9 +653,15 @@ def _build_compare_sheet() -> None:
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     results = []
+    sapien_warned = False
     for xml_name, prefix in [("fengtan_p320_sander.xml", "sander"), ("fengtan_p320_spray.xml", "spray")]:
         results.append(benchmark_mujoco(xml_name, prefix))
-        results.append(benchmark_sapien(xml_name, prefix))
+        try:
+            results.append(benchmark_sapien(xml_name, prefix))
+        except ImportError as exc:
+            if not sapien_warned:
+                print(f"[skip] {exc}")
+                sapien_warned = True
 
     _build_compare_sheet()
     (OUT_DIR / "benchmark_results.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")

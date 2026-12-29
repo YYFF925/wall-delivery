@@ -10,8 +10,20 @@ verified 2-bay full-wall spraying trajectory (1,759 frames / 58.63s @ 30fps).
 from __future__ import annotations
 
 import argparse
+import sys
 import time
 from pathlib import Path
+
+_SCRIPTS_DIR = Path(__file__).resolve().parent
+_PROD_DIR = _SCRIPTS_DIR / "production"
+for _p in (str(_PROD_DIR), str(_SCRIPTS_DIR)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import gl_backend
+import platform_hw
+
+gl_backend.configure_mujoco_gl_env()
 
 import cv2
 import mujoco
@@ -103,12 +115,8 @@ def make_colleague_5cam(
 def _make_info_tile(title: str, lines: list[str]) -> np.ndarray:
     img = Image.new("RGB", (TILE_W, TILE_H), (30, 33, 38))
     draw = ImageDraw.Draw(img)
-    try:
-        f_title = ImageFont.truetype("arial.ttf", 24)
-        f_body = ImageFont.truetype("arial.ttf", 18)
-    except Exception:
-        f_title = ImageFont.load_default()
-        f_body = f_title
+    f_title = platform_hw.find_system_font(24)
+    f_body = platform_hw.find_system_font(18)
     draw.rectangle([16, 16, TILE_W - 16, TILE_H - 16], outline=(85, 92, 108), width=2)
     draw.text((36, 48), title, fill=(255, 215, 120), font=f_title)
     y = 108
@@ -138,6 +146,7 @@ def _compose_grid(tiles: list[np.ndarray]) -> np.ndarray:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check-only", action="store_true", help="Render single mid-spray sheet for both layouts")
+    parser.add_argument("--encoder", default="auto", help="Video encoder (auto, h264_nvenc, h264_vaapi, h264_qsv, h264_amf, h264_mf, libx264)")
     args = parser.parse_args()
 
     print("[1/3] Building P320_Max + baked hall model & planning trajectory ...")
@@ -216,8 +225,8 @@ def main() -> None:
         return
 
     print(f"[2/3] Rendering both full {plan['duration_sec']:.1f}s 1920x720@30fps comparison videos ...")
-    w_golden = FFmpegPipeWriter(GOLDEN_MP4, GRID_W, GRID_H, fps=FPS, is_depth=False, use_nvenc=True, crf_or_cq=22)
-    w_colleague = FFmpegPipeWriter(COLLEAGUE_MP4, GRID_W, GRID_H, fps=FPS, is_depth=False, use_nvenc=True, crf_or_cq=22)
+    w_golden = FFmpegPipeWriter(GOLDEN_MP4, GRID_W, GRID_H, fps=FPS, is_depth=False, encoder=args.encoder, crf_or_cq=22)
+    w_colleague = FFmpegPipeWriter(COLLEAGUE_MP4, GRID_W, GRID_H, fps=FPS, is_depth=False, encoder=args.encoder, crf_or_cq=22)
 
     t0 = time.perf_counter()
     for fi in tqdm(range(n_frames), desc="Rendering both layouts", unit="step"):

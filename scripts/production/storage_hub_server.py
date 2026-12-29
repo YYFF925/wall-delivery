@@ -32,6 +32,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import socket
 import subprocess
 import threading
@@ -132,6 +133,47 @@ def _detect_lan_ips() -> list[str]:
                                 virt_ips.add(m)
                             else:
                                 ips.add(m)
+        except Exception:
+            pass
+    else:
+        try:
+            raw_addr = subprocess.check_output(
+                ["ip", "-j", "-4", "addr", "show"],
+                stderr=subprocess.DEVNULL,
+                timeout=3,
+            )
+            addr_items = json.loads(raw_addr.decode("utf-8", errors="replace"))
+            default_dev = ""
+            try:
+                raw_route = subprocess.check_output(
+                    ["ip", "-j", "-4", "route", "show", "default"],
+                    stderr=subprocess.DEVNULL,
+                    timeout=3,
+                )
+                routes = json.loads(raw_route.decode("utf-8", errors="replace"))
+                if isinstance(routes, list) and routes:
+                    default_dev = str(routes[0].get("dev") or "")
+            except Exception:
+                pass
+            if isinstance(addr_items, list):
+                for iface in addr_items:
+                    ifname = str(iface.get("ifname") or "")
+                    low_if = ifname.lower()
+                    is_virt = low_if == "lo" or any(
+                        low_if.startswith(p)
+                        for p in ("docker", "br-", "veth", "virbr", "tun", "tap", "wg", "tailscale", "zt", "clash", "mihomo")
+                    ) or any(k in low_if for k in _VIRTUAL_ADAPTER_KEYWORDS)
+                    for ainfo in iface.get("addr_info") or []:
+                        if ainfo.get("family") != "inet":
+                            continue
+                        cand = str(ainfo.get("local") or "")
+                        if _is_valid_lan_ip(cand):
+                            if is_virt:
+                                virt_ips.add(cand)
+                            else:
+                                ips.add(cand)
+                                if not outbound_ip and default_dev and ifname == default_dev:
+                                    outbound_ip = cand
         except Exception:
             pass
     filtered = [ip for ip in ips if ip not in virt_ips] or list(ips)
@@ -488,12 +530,12 @@ class StorageScanner:
 
     def scan_once(self) -> dict:
         t0 = time.perf_counter()
-        if not self.root_dir.exists():
+        if not self.root_dir.exists() or not self.root_dir.is_dir():
             with self._lock:
                 # Keep last known valid tally when external HDD is temporarily unplugged!
                 s = json.loads(json.dumps(self._last_summary))
                 s["disk_online"] = False
-                s["disk_error"] = f"目录不存在或移动硬盘未连接: {self.root_dir}"
+                s["disk_error"] = f"目录不存在或存储盘未挂载: {self.root_dir}"
                 s["scanned_ts"] = time.time()
                 self._last_summary = s
                 return json.loads(json.dumps(s))
@@ -921,7 +963,7 @@ class HubHTTPHandler(BaseHTTPRequestHandler):
             if not _valid_pack_name(pack_name):
                 self._send_json(400, {"ok": False, "error": "Invalid pack name"})
                 return
-            if not _HUB.scanner.root_dir.exists():
+            if not _HUB.scanner.root_dir.exists() or not _HUB.scanner.root_dir.is_dir():
                 self._send_json(503, {"ok": False, "error": f"Storage root offline: {_HUB.scanner.root_dir}"})
                 return
             final_dir = _HUB.target_dir_for_pack(pack_name)
@@ -966,7 +1008,7 @@ class HubHTTPHandler(BaseHTTPRequestHandler):
             self.close_connection = True
             self._send_json(400, {"ok": False, "error": "Invalid pack_name or rel_path"})
             return
-        if not _HUB.scanner.root_dir.exists():
+        if not _HUB.scanner.root_dir.exists() or not _HUB.scanner.root_dir.is_dir():
             self.close_connection = True
             self._send_json(503, {"ok": False, "error": f"Storage root offline: {_HUB.scanner.root_dir}"})
             return
@@ -1152,9 +1194,23 @@ def main() -> None:
     t.start()
 
     server = ThreadingHTTPServer(("0.0.0.0", hub.port), HubHTTPHandler)
+    stop_event = threading.Event()
+
+    def _handle_sig(signum, frame) -> None:
+        if not stop_event.is_set():
+            stop_event.set()
+            threading.Thread(target=server.shutdown, daemon=True).start()
+
+    try:
+        signal.signal(signal.SIGTERM, _handle_sig)
+    except (ValueError, OSError, AttributeError):
+        pass
     try:
         server.serve_forever()
     except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
         print("\nStorage Hub stopped.")
 
 

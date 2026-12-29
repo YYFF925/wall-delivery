@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -25,19 +26,58 @@ import pyarrow.parquet as pq
 from lerobot_v3_writer import compute_array_stats, probe_mp4
 
 
-def _concat_mp4s(inputs: list[Path], out_mp4: Path) -> None:
+def _concat_mp4s(inputs: list[Path], out_mp4: Path, fps: int = 30) -> None:
     out_mp4.parent.mkdir(parents=True, exist_ok=True)
     if len(inputs) == 1:
         shutil.copy2(inputs[0], out_mp4)
         return
+    creationflags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
     list_file = out_mp4.with_suffix(".concat.txt")
     lines = ["file '" + str(p.resolve()).replace("\\", "/").replace("'", "'\\''") + "'" for p in inputs]
     list_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
     try:
-        subprocess.run(
-            ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(list_file), "-c", "copy", str(out_mp4)],
-            check=True,
-        )
+        copy_cmd = [
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            "-f", "concat", "-safe", "0", "-i", str(list_file),
+            "-c", "copy", str(out_mp4),
+        ]
+        try:
+            res = subprocess.run(
+                copy_cmd,
+                stderr=subprocess.PIPE,
+                text=True,
+                creationflags=creationflags,
+            )
+            copy_ok = res.returncode == 0
+            copy_err = (res.stderr or "").strip() if not copy_ok else ""
+        except FileNotFoundError as e:
+            raise RuntimeError(
+                "ffmpeg not found in PATH. Install FFmpeg and ensure it is on PATH."
+            ) from e
+        except OSError as e:
+            copy_ok = False
+            copy_err = str(e)
+
+        if not copy_ok:
+            print(
+                f"[WARN] Lossless concat (-c copy) failed for {out_mp4.name}"
+                f"{f': {copy_err}' if copy_err else ''}; falling back to CFR H.264 re-encode (fps={fps}).",
+                flush=True,
+            )
+            reenc_cmd = [
+                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                "-f", "concat", "-safe", "0", "-i", str(list_file),
+                "-c:v", "libx264", "-preset", "fast", "-crf", "20",
+                "-pix_fmt", "yuv420p", "-r", str(fps), "-fps_mode", "cfr",
+                "-video_track_timescale", "15360", "-movflags", "+faststart",
+                str(out_mp4),
+            ]
+            try:
+                subprocess.run(reenc_cmd, check=True, creationflags=creationflags)
+            except FileNotFoundError as e:
+                raise RuntimeError(
+                    "ffmpeg not found in PATH. Install FFmpeg and ensure it is on PATH."
+                ) from e
     finally:
         if list_file.exists():
             list_file.unlink()
@@ -186,7 +226,7 @@ def assemble_dataset(episodes_root: Path, out_dir: Path, video_chunk_mb: int = 2
             dur = float(meta["num_frames"]) / float(fps)
             if cur_batch and cur_bytes + sz > video_chunk_limit:
                 dst = out_dir / "videos" / f"observation.images.{cname}" / "chunk-000" / f"file-{cur_file_idx:03d}.mp4"
-                _concat_mp4s(cur_batch, dst)
+                _concat_mp4s(cur_batch, dst, fps=fps)
                 cur_file_idx += 1
                 cur_bytes = 0
                 cur_ts = 0.0
@@ -197,7 +237,7 @@ def assemble_dataset(episodes_root: Path, out_dir: Path, video_chunk_mb: int = 2
             cur_ts += dur
         if cur_batch:
             dst = out_dir / "videos" / f"observation.images.{cname}" / "chunk-000" / f"file-{cur_file_idx:03d}.mp4"
-            _concat_mp4s(cur_batch, dst)
+            _concat_mp4s(cur_batch, dst, fps=fps)
 
     # Merge parquet tables in ~data_chunk_mb files + collect stats
     data_chunk_limit = data_chunk_mb * 1024 * 1024

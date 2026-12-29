@@ -1,0 +1,40 @@
+services:
+  worker-amd-intel:
+    build: .
+    profiles: ["amd-intel"]
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - video
+      - render
+    environment:
+      - MUJOCO_GL=egl
+    volumes:
+      - ./output_data:/app/output_data
+    command: ["--encoder", "auto", "--gl-backend", "egl"]
+
+  worker-nvidia:
+    build: .
+    profiles: ["nvidia"]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [compute, utility, graphics, video]
+    environment:
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility,graphics,video
+      - MUJOCO_GL=egl
+    volumes:
+      - ./output_data:/app/output_data
+    command: ["--encoder", "auto", "--gl-backend", "egl"]
+
+  worker-cpu:
+    build: .
+    profiles: ["cpu"]
+    environment:
+      - MUJOCO_GL=osmesa
+    volumes:
+      - ./output_data:/app/output_data
+    command: ["--encoder", "libx264", "--gl-backend", "osmesa"]

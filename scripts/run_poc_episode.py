@@ -21,10 +21,22 @@ import json
 import math
 import shutil
 import subprocess
+import sys
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
+
+_SCRIPTS_DIR = Path(__file__).resolve().parent
+_PROD_DIR = _SCRIPTS_DIR / "production"
+for _p in (str(_PROD_DIR), str(_SCRIPTS_DIR)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import gl_backend
+import platform_hw
+
+gl_backend.configure_mujoco_gl_env()
 
 import cv2
 import mujoco
@@ -380,7 +392,7 @@ def _build_6cam_preview_mp4(dataset_dir: Path, out_mp4: Path) -> None:
         "-movflags", "+faststart",
         str(out_mp4),
     ]
-    res = subprocess.run(cmd, capture_output=True, text=True)
+    res = subprocess.run(cmd, capture_output=True, text=True, creationflags=platform_hw.subprocess_creationflags())
     if res.returncode != 0:
         # Fallback without drawtext if fontconfig missing
         fp2 = [f"[{i}:v]scale=640:360[v{i}]" for i in range(6)]
@@ -396,7 +408,7 @@ def _build_6cam_preview_mp4(dataset_dir: Path, out_mp4: Path) -> None:
             "-movflags", "+faststart",
             str(out_mp4),
         ]
-        subprocess.run(cmd2, check=True)
+        subprocess.run(cmd2, check=True, creationflags=platform_hw.subprocess_creationflags())
 
 
 def _save_filmstrip(snapshots: list[tuple[str, dict[str, np.ndarray]]], out_png: Path) -> None:
@@ -407,10 +419,7 @@ def _save_filmstrip(snapshots: list[tuple[str, dict[str, np.ndarray]]], out_png:
     cols = len(CAM_NAMES)
     canvas = Image.new("RGB", (row_lbl_w + cols * tw + (cols + 1) * 4, hdr_h + rows * (th + 4) + 4), (20, 22, 26))
     draw = ImageDraw.Draw(canvas)
-    try:
-        font = ImageFont.truetype("arial.ttf", 16)
-    except Exception:
-        font = ImageFont.load_default()
+    font = platform_hw.find_system_font(16)
 
     for c_idx, cname in enumerate(CAM_NAMES):
         x0 = row_lbl_w + 4 + c_idx * (tw + 4)
@@ -494,8 +503,8 @@ def main() -> None:
     for cname in CAM_NAMES:
         rgb_path = DATASET_DIR / "videos" / f"observation.images.{cname}" / "chunk-000" / "file-000.mp4"
         dep_path = DATASET_DIR / "videos" / f"observation.images.{cname}_depth" / "chunk-000" / "file-000.mp4"
-        rgb_writers[cname] = FFmpegPipeWriter(rgb_path, WIDTH, HEIGHT, fps=FPS, is_depth=False, use_nvenc=True, crf_or_cq=23)
-        depth_writers[cname] = FFmpegPipeWriter(dep_path, WIDTH, HEIGHT, fps=FPS, is_depth=True, use_nvenc=False, crf_or_cq=18)
+        rgb_writers[cname] = FFmpegPipeWriter(rgb_path, WIDTH, HEIGHT, fps=FPS, is_depth=False, encoder="auto", crf_or_cq=23)
+        depth_writers[cname] = FFmpegPipeWriter(dep_path, WIDTH, HEIGHT, fps=FPS, is_depth=True, encoder="libx264", crf_or_cq=18)
 
     print(f"[4/5] Rendering & encoding {n_frames} steps x 6 cams (RGB+D = {n_frames * 6} pairs) ...")
     print(f"  RGB encoder: {rgb_writers[CAM_NAMES[0]].encoder_name} | Depth encoder: {depth_writers[CAM_NAMES[0]].encoder_name}")

@@ -3,13 +3,26 @@
 
 from __future__ import annotations
 
+import logging
 import os
-import shutil
 import subprocess
+import sys
 from pathlib import Path
+
+_PROD_DIR = str(Path(__file__).resolve().parent / "production")
+if _PROD_DIR not in sys.path:
+    sys.path.insert(0, _PROD_DIR)
+
+import gl_backend
+import platform_hw
+import video_encoder
+
+gl_backend.configure_mujoco_gl_env()
 
 import mujoco
 import numpy as np
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class FastRGBDRenderer:
@@ -54,8 +67,7 @@ class FastRGBDRenderer:
     ) -> tuple[np.ndarray, np.ndarray]:
         self._renderer.disable_depth_rendering()
         self._renderer.update_scene(data, camera=camera, scene_option=scene_option)
-        if self._renderer._gl_context:
-            self._renderer._gl_context.make_current()
+        gl_backend.make_context_current(self._renderer)
         mujoco.mjr_render(self._rect, self._renderer._scene, self._renderer._mjr_context)
         mujoco.mjr_readPixels(self._rgb_raw, self._depth_raw, self._rect, self._renderer._mjr_context)
 
@@ -115,22 +127,7 @@ class FastRGBDRenderer:
 
 
 def _has_nvenc() -> bool:
-    ffmpeg = shutil.which("ffmpeg")
-    if not ffmpeg:
-        return False
-    try:
-        out = subprocess.run(
-            [ffmpeg, "-hide_banner", "-encoders"],
-            capture_output=True,
-            text=True,
-            timeout=5,
-        )
-        return "h264_nvenc" in out.stdout
-    except Exception:
-        return False
-
-
-_NVENC_AVAILABLE: bool | None = None
+    return bool(video_encoder.probe_encoder("h264_nvenc")[0])
 
 
 class FFmpegPipeWriter:
@@ -145,64 +142,141 @@ class FFmpegPipeWriter:
         is_depth: bool = False,
         use_nvenc: bool = True,
         crf_or_cq: int = 23,
+        encoder: str | None = None,
+        vaapi_device: str | None = None,
+        fallback_to_cpu: bool = True,
     ) -> None:
-        global _NVENC_AVAILABLE
-        if _NVENC_AVAILABLE is None:
-            _NVENC_AVAILABLE = _has_nvenc()
-
         self.out_path = Path(out_path)
         self.out_path.parent.mkdir(parents=True, exist_ok=True)
         self.width = width
         self.height = height
         self.fps = fps
         self.is_depth = is_depth
+        self.crf_or_cq = crf_or_cq
+        self.vaapi_device = vaapi_device
+        self.fallback_to_cpu = fallback_to_cpu
         self.frame_count = 0
+        self._did_cpu_fallback = False
+        self._buffered_frames: list[bytes] = []
 
-        pix_fmt_in = "gray" if is_depth else "rgb24"
-        actual_nvenc = use_nvenc and _NVENC_AVAILABLE and (not is_depth)
-
-        if actual_nvenc:
-            vcodec_args = ["-c:v", "h264_nvenc", "-preset", "p2", "-rc", "vbr", "-cq", str(crf_or_cq), "-b:v", "0"]
-            self.encoder_name = "h264_nvenc"
-        elif is_depth:
-            vcodec_args = ["-c:v", "libx264", "-preset", "ultrafast", "-crf", str(crf_or_cq)]
-            self.encoder_name = "libx264_ultrafast_depth"
+        if is_depth:
+            resolved_encoder = "libx264"
+        elif encoder is not None:
+            norm = video_encoder.normalize_encoder_name(encoder)
+            if norm == "auto":
+                resolved_encoder = video_encoder.detect_available_encoders(
+                    preferred="auto",
+                    vaapi_device=vaapi_device,
+                )["selected"]
+            else:
+                resolved_encoder = norm
+        elif not use_nvenc:
+            resolved_encoder = "libx264"
         else:
-            vcodec_args = ["-c:v", "libx264", "-preset", "superfast", "-threads", "2", "-crf", str(crf_or_cq)]
-            self.encoder_name = "libx264_superfast"
+            resolved_encoder = video_encoder.detect_available_encoders(
+                preferred="auto",
+                vaapi_device=vaapi_device,
+            )["selected"]
 
-        cmd = [
-            "ffmpeg",
-            "-y",
-            "-loglevel", "error",
-            "-f", "rawvideo",
-            "-vcodec", "rawvideo",
-            "-pix_fmt", pix_fmt_in,
-            "-s", f"{width}x{height}",
-            "-r", str(fps),
-            "-i", "-",
-            "-an",
-            *vcodec_args,
-            "-r", str(fps),
-            "-fps_mode", "cfr",
-            "-g", str(fps),
-            "-pix_fmt", "yuv420p",
-            "-movflags", "+faststart",
-            str(self.out_path),
-        ]
+        self._active_encoder = resolved_encoder
+        self._start_proc(resolved_encoder)
+
+    def _start_proc(self, encoder: str) -> None:
+        cmd, label = video_encoder.build_ffmpeg_cmd(
+            out_path=self.out_path,
+            width=self.width,
+            height=self.height,
+            fps=self.fps,
+            encoder=encoder,
+            is_depth=self.is_depth,
+            crf_or_cq=self.crf_or_cq,
+            vaapi_device=self.vaapi_device,
+        )
+        self._active_encoder = encoder
+        self.encoder_name = label
         self._proc = subprocess.Popen(
             cmd,
             stdin=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+            creationflags=platform_hw.subprocess_creationflags(),
         )
+
+    def _can_fallback_to_cpu(self) -> bool:
+        return (
+            self.fallback_to_cpu
+            and (not self._did_cpu_fallback)
+            and (not self.is_depth)
+            and self._active_encoder != "libx264"
+            and self.frame_count <= 2
+        )
+
+    def _reopen_cpu_and_replay(self, reason: str, current_frame: bytes | None = None) -> None:
+        old_name = self.encoder_name
+        try:
+            if self._proc.stdin is not None:
+                self._proc.stdin.close()
+        except Exception:
+            pass
+        stderr_text = ""
+        try:
+            if self._proc.stderr is not None:
+                stderr_text = self._proc.stderr.read().decode("utf-8", errors="replace").strip()
+                self._proc.stderr.close()
+        except Exception:
+            pass
+        try:
+            self._proc.wait(timeout=3)
+        except Exception:
+            try:
+                self._proc.kill()
+            except Exception:
+                pass
+
+        detail = f"{reason}; stderr={stderr_text}" if stderr_text else reason
+        _LOGGER.warning(
+            "FFmpeg encoder %s failed early for %s (%s); falling back to libx264",
+            old_name,
+            self.out_path,
+            detail,
+        )
+        self._did_cpu_fallback = True
+        self._start_proc("libx264")
+        assert self._proc.stdin is not None
+        for prev in self._buffered_frames:
+            self._proc.stdin.write(prev)
+        if current_frame is not None:
+            self._proc.stdin.write(current_frame)
+            self.frame_count += 1
+        self._buffered_frames.clear()
 
     def write(self, frame: np.ndarray) -> None:
         assert self._proc.stdin is not None
         if not frame.flags.c_contiguous:
             frame = np.ascontiguousarray(frame)
-        self._proc.stdin.write(frame.tobytes())
+        raw = frame.tobytes()
+
+        if self._can_fallback_to_cpu() and self._proc.poll() not in (None, 0):
+            self._reopen_cpu_and_replay(f"exited early with rc={self._proc.returncode}", current_frame=raw)
+            return
+
+        if self._can_fallback_to_cpu():
+            self._buffered_frames.append(raw)
+
+        try:
+            self._proc.stdin.write(raw)
+            self._proc.stdin.flush()
+        except (BrokenPipeError, OSError) as exc:
+            if self._can_fallback_to_cpu():
+                # Remove current frame copy so replay doesn't write it twice
+                if self._buffered_frames:
+                    self._buffered_frames.pop()
+                self._reopen_cpu_and_replay(str(exc), current_frame=raw)
+                return
+            raise
+
         self.frame_count += 1
+        if self.frame_count > 2 and self._buffered_frames:
+            self._buffered_frames.clear()
 
     def close(self) -> None:
         if self._proc.stdin is not None:
@@ -216,10 +290,20 @@ class FFmpegPipeWriter:
             self._proc.stderr.close()
         rc = self._proc.wait()
         if rc != 0:
+            if self._can_fallback_to_cpu() and self._buffered_frames:
+                self._did_cpu_fallback = True
+                self._start_proc("libx264")
+                assert self._proc.stdin is not None
+                for prev in self._buffered_frames:
+                    self._proc.stdin.write(prev)
+                self._buffered_frames.clear()
+                self.close()
+                return
             raise RuntimeError(
                 f"FFmpeg failed ({self.encoder_name}, rc={rc}) for {self.out_path}: "
                 f"{stderr.decode('utf-8', errors='replace')}"
             )
+        self._buffered_frames.clear()
 
 
 def depth_to_gray8(depth_m: np.ndarray, near_m: float = 0.0, far_m: float = 10.0) -> np.ndarray:

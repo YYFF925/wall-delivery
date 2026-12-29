@@ -18,6 +18,7 @@ import hmac
 import html as html_lib
 import json
 import os
+import signal
 import socket
 import threading
 import time
@@ -233,15 +234,33 @@ def _fmt_duration(sec: float) -> str:
 
 
 def _lan_ips() -> list[str]:
-    ips = set()
+    ips: set[str] = set()
+    outbound_ip = ""
+    for probe in ("223.5.5.5", "114.114.114.114"):
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.settimeout(0.5)
+            try:
+                s.connect((probe, 80))
+                cand = str(s.getsockname()[0])
+                if cand and not cand.startswith(("127.", "169.254.", "0.")):
+                    outbound_ip = cand
+                    ips.add(cand)
+                    break
+            finally:
+                s.close()
+        except Exception:
+            continue
     try:
         for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
-            ip = info[4][0]
-            if not ip.startswith("127."):
+            ip = str(info[4][0])
+            if ip and not ip.startswith(("127.", "169.254.", "0.")):
                 ips.add(ip)
     except Exception:
         pass
-    return sorted(ips) or ["127.0.0.1"]
+    if not ips:
+        return ["127.0.0.1"]
+    return sorted(ips, key=lambda x: (0 if (outbound_ip and x == outbound_ip) else 1, x))
 
 
 def _build_snapshot_payload() -> dict:
@@ -273,6 +292,25 @@ def _robot_meta(n: dict) -> tuple[str, str, str]:
     if any(k in blob for k in ("spray", "paint", "喷涂")):
         return "spray", (rname or "喷涂机器人"), "r-spray"
     return "other", (rname or rtype or "未知机型"), "r-other"
+
+
+def _hw_meta_subline_html(n: dict) -> str:
+    parts = []
+    os_name = str(n.get("os_name") or "").strip()
+    gpu_vendor = str(n.get("gpu_vendor") or "").strip()
+    gl_backend = str(n.get("gl_backend") or "").strip()
+    enc_summary = str(n.get("encoder_summary") or "").strip()
+    if os_name:
+        parts.append(f'<span class="tag hwos">{html_lib.escape(os_name)}</span>')
+    if gpu_vendor:
+        parts.append(f'<span class="tag hwvend">{html_lib.escape(gpu_vendor.upper())}</span>')
+    if gl_backend:
+        parts.append(f'<span class="tag hwgl">GL:{html_lib.escape(gl_backend)}</span>')
+    if enc_summary:
+        parts.append(f'<span class="tag hwenc">{html_lib.escape(enc_summary)}</span>')
+    if not parts:
+        return ""
+    return f'<div class="subline">{" ".join(parts)}</div>'
 
 
 def _ip_subline_html(n: dict) -> str:
@@ -398,7 +436,8 @@ def _render_dashboard_html(live_mode: bool = True) -> bytes:
         cpu_name = str(n.get("cpu_name") or "").strip()
         cpu_thr = int(n.get("cpu_threads") or 0)
         cpu_line = f'<div class="subline muted">CPU: {html_lib.escape(cpu_name)}' + (f' ({cpu_thr}T)' if cpu_thr else '') + '</div>' if cpu_name else (f'<div class="subline muted">CPU: {cpu_thr}T</div>' if cpu_thr else '')
-        hw_cell = f'<div>{html_lib.escape(str(n.get("gpu_name","-")))} ({int(n.get("workers",0))}w · {cam_tag})</div>{cpu_line}'
+        hw_meta_line = _hw_meta_subline_html(n)
+        hw_cell = f'<div>{html_lib.escape(str(n.get("gpu_name","-")))} ({int(n.get("workers",0))}w · {cam_tag})</div>{cpu_line}{hw_meta_line}'
         if not is_offline:
             rows_html.append(
                 f"<tr>"
@@ -512,6 +551,18 @@ function ipSublineHtml(n) {
   }
   return parts.length ? `<div class="subline">${parts.join(' ')}</div>` : '';
 }
+function hwMetaSublineHtml(n) {
+  const parts = [];
+  const osName = String(n.os_name || '').trim();
+  const gpuVendor = String(n.gpu_vendor || '').trim();
+  const glBackend = String(n.gl_backend || '').trim();
+  const encSummary = String(n.encoder_summary || '').trim();
+  if (osName) parts.push(`<span class="tag hwos">${esc(osName)}</span>`);
+  if (gpuVendor) parts.push(`<span class="tag hwvend">${esc(gpuVendor.toUpperCase())}</span>`);
+  if (glBackend) parts.push(`<span class="tag hwgl">GL:${esc(glBackend)}</span>`);
+  if (encSummary) parts.push(`<span class="tag hwenc">${esc(encSummary)}</span>`);
+  return parts.length ? `<div class="subline">${parts.join(' ')}</div>` : '';
+}
 function perfCellHtml(n) {
   const lines = [];
   const p1 = [];
@@ -587,13 +638,14 @@ function renderAll(data) {
     const cpuLine = cpuName
       ? `<div class="subline muted">CPU: ${esc(cpuName)}${cpuThr ? ' (' + cpuThr + 'T)' : ''}</div>`
       : (cpuThr ? `<div class="subline muted">CPU: ${cpuThr}T</div>` : '');
+    const hwMetaLine = hwMetaSublineHtml(n);
     const err = String(n.last_error || n.upload_error || '');
     const errHtml = err ? `<span class="errtxt" title="${esc(err)}">${esc(err)}</span>` : '<span class="muted">-</span>';
     rows.push(`<tr>
       <td class="idcol"><b>${esc(n.pc_id)}</b>${ipSublineHtml(n)}</td>
       <td class="nowrap">${badge}${rmBtn}</td>
       <td class="nowrap">${uptime}</td>
-      <td class="hwcol"><div>${esc(n.gpu_name || '-')} (${Number(n.workers || 0)}w · ${camTag})</div>${cpuLine}</td>
+      <td class="hwcol"><div>${esc(n.gpu_name || '-')} (${Number(n.workers || 0)}w · ${camTag})</div>${cpuLine}${hwMetaLine}</td>
       <td class="perfcol">${perfCellHtml(n)}</td>
       <td class="nowrap"><span class="badge ${rm.cls}">${esc(rm.label)}</span></td>
       <td class="nowrap">${readyHtml}</td>
@@ -738,10 +790,18 @@ pollStatus();
   .tag.home {{ background:#3b2d12; color:#f2cc60; }}
   .tag.ext {{ background:#2a3240; color:#9db1cc; }}
   .tag.lbltag {{ background:#1c2d4a; color:#79c0ff; }}
+  .tag.hwos {{ background:#222c38; color:#c9d1d9; }}
+  .tag.hwvend {{ background:#1c2d4a; color:#79c0ff; }}
+  .tag.hwgl {{ background:#103a42; color:#38d9c0; }}
+  .tag.hwenc {{ background:#342152; color:#c89cff; }}
   [data-theme="light"] .tag.corp {{ background:#dafbe1; color:#1a7f37; }}
   [data-theme="light"] .tag.home {{ background:#fff8c5; color:#9a6700; }}
   [data-theme="light"] .tag.ext {{ background:#eaeef2; color:#57606a; }}
   [data-theme="light"] .tag.lbltag {{ background:#ddf4ff; color:#0969da; }}
+  [data-theme="light"] .tag.hwos {{ background:#eaeef2; color:#24292f; }}
+  [data-theme="light"] .tag.hwvend {{ background:#ddf4ff; color:#0969da; }}
+  [data-theme="light"] .tag.hwgl {{ background:#d5f5ef; color:#0b7a6b; }}
+  [data-theme="light"] .tag.hwenc {{ background:#efe5ff; color:#6b35c7; }}
   .ip {{ font-family: ui-monospace, SFMono-Regular, Consolas, monospace; color:var(--fg); opacity:.88; }}
   .hwcol {{ min-width:190px; }}
   .perfcol {{ min-width:155px; white-space:nowrap; }}
@@ -1517,11 +1577,28 @@ def main() -> None:
     for ip in ips:
         print(f"  Dashboard URL:   http://{ip}:{args.port}")
     print(f"  Static snapshot: {_SNAPSHOT_FILE.resolve()}")
-    print("  [提示] 首次启动如弹出 Windows 防火墙提示，请勾选“允许访问”以放行 8765 端口。")
+    if os.name == "nt":
+        print("  [提示] 首次启动如弹出 Windows 防火墙提示，请勾选“允许访问”以放行 8765 端口。")
+    else:
+        print("  [提示] 请确保系统防火墙已放行 8765/tcp 端口。")
     print("Press Ctrl+C to stop.", flush=True)
+    stop_event = threading.Event()
+
+    def _handle_sig(signum, frame) -> None:
+        if not stop_event.is_set():
+            stop_event.set()
+            threading.Thread(target=server.shutdown, daemon=True).start()
+
+    try:
+        signal.signal(signal.SIGTERM, _handle_sig)
+    except (ValueError, OSError, AttributeError):
+        pass
     try:
         server.serve_forever()
     except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
         print("\nMonitor stopped.")
 
 

@@ -20,14 +20,31 @@ from __future__ import annotations
 import ctypes
 import math
 import os
+import sys
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
+_SCRIPTS_DIR = Path(__file__).resolve().parent
+_PROD_DIR = _SCRIPTS_DIR / "production"
+for _p in (str(_PROD_DIR), str(_SCRIPTS_DIR)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import gl_backend
+
+gl_backend.configure_mujoco_gl_env()
+
 import mujoco
 import numpy as np
 from PIL import Image
-from pxr import Usd, UsdGeom, UsdShade
+try:
+    from pxr import Usd, UsdGeom, UsdShade
+except ImportError as _exc:
+    raise ImportError(
+        "Optional dependency 'usd-core' (pxr) is not installed. "
+        'Install it with: pip install -e ".[usd]" or uv sync --extra usd'
+    ) from _exc
 
 ROOT = Path(__file__).resolve().parent.parent
 

@@ -14,7 +14,13 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from pxr import Sdf, Usd, UsdGeom, UsdPhysics, UsdShade
+try:
+    from pxr import Sdf, Usd, UsdGeom, UsdPhysics, UsdShade
+except ImportError as _exc:
+    raise ImportError(
+        "Optional dependency 'usd-core' (pxr) is not installed. "
+        'Install it with: pip install -e ".[usd]" or uv sync --extra usd'
+    ) from _exc
 
 ROOT = Path(__file__).resolve().parent.parent
 

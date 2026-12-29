@@ -18,13 +18,16 @@ import argparse
 import base64
 import hashlib
 import http.client
+import ipaddress
 import json
 import os
-import platform
 import random
 import re
 import shutil
+import signal
 import socket
+import ssl
+import struct
 import subprocess
 import sys
 import threading
@@ -35,17 +38,94 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-import cv2
-import mujoco
-import numpy as np
-from PIL import Image, ImageDraw, ImageFont
-
 PROD_DIR = Path(__file__).resolve().parent
 SCRIPTS_DIR = PROD_DIR.parent
 ROOT = SCRIPTS_DIR.parent
 for _p in (str(PROD_DIR), str(SCRIPTS_DIR)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
+
+import gl_backend
+import platform_hw
+import video_encoder
+
+
+def _pre_parse_gl_args(argv: list[str]) -> tuple[str, int | None, bool]:
+    """Stdlib-only pre-parse of --gl-backend / --gpu-ids / --_child-config BEFORE `import mujoco`."""
+    child_cfg_raw = ""
+    cli_gl = ""
+    cli_gpu_ids = ""
+    i = 0
+    while i < len(argv):
+        arg = argv[i]
+        if arg == "--_child-config" and i + 1 < len(argv):
+            child_cfg_raw = argv[i + 1]
+            i += 2
+            continue
+        if arg.startswith("--_child-config="):
+            child_cfg_raw = arg.split("=", 1)[1]
+        elif arg == "--gl-backend" and i + 1 < len(argv):
+            cli_gl = argv[i + 1]
+            i += 2
+            continue
+        elif arg.startswith("--gl-backend="):
+            cli_gl = arg.split("=", 1)[1]
+        elif arg == "--gpu-ids" and i + 1 < len(argv):
+            cli_gpu_ids = argv[i + 1]
+            i += 2
+            continue
+        elif arg.startswith("--gpu-ids="):
+            cli_gpu_ids = arg.split("=", 1)[1]
+        i += 1
+
+    if child_cfg_raw:
+        try:
+            cc = json.loads(child_cfg_raw)
+        except Exception:
+            cc = {}
+        pre_gl = os.environ.get("MUJOCO_GL") or str(cc.get("gl_backend") or "auto")
+        gpu_idx = cc.get("gpu_index")
+        try:
+            dev_id = int(gpu_idx) if gpu_idx is not None else None
+        except (TypeError, ValueError):
+            dev_id = None
+        return pre_gl, dev_id, True
+
+    mcfg_pre: dict = {}
+    cfg_file = ROOT / "machine_config.json"
+    if cfg_file.exists():
+        try:
+            mcfg_pre = json.loads(cfg_file.read_text(encoding="utf-8"))
+        except Exception:
+            mcfg_pre = {}
+
+    pre_gl = cli_gl.strip() or str(mcfg_pre.get("gl_backend") or "auto")
+    raw_gpu_ids = cli_gpu_ids.strip()
+    if not raw_gpu_ids:
+        cfg_g = mcfg_pre.get("gpu_ids")
+        if isinstance(cfg_g, list):
+            raw_gpu_ids = ",".join(str(x) for x in cfg_g)
+        elif cfg_g:
+            raw_gpu_ids = str(cfg_g)
+    dev_id = None
+    if raw_gpu_ids:
+        first_tok = raw_gpu_ids.split(",", 1)[0].strip()
+        if first_tok.isdigit():
+            dev_id = int(first_tok)
+    return pre_gl, dev_id, False
+
+
+_PRE_GL, _PRE_GPU_ID, _IS_CHILD_PROC = _pre_parse_gl_args(sys.argv[1:])
+gl_backend.configure_mujoco_gl_env(
+    preferred=_PRE_GL,
+    device_id=_PRE_GPU_ID,
+    probe=not _IS_CHILD_PROC,
+)
+
+import cv2
+import mujoco
+import numpy as np
+from PIL import Image, ImageDraw
 
 from assemble_lerobot_v3 import assemble_dataset
 from fast_rgbd_renderer import FFmpegPipeWriter
@@ -64,194 +144,38 @@ from wall_process_planners import DynamicSurfaceWall3D, plan_safe_process_episod
 
 
 def _detect_cpu_name() -> str:
-    raw = ""
-    if os.name == "nt":
-        try:
-            import winreg
-            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as k:
-                val, _ = winreg.QueryValueEx(k, "ProcessorNameString")
-                raw = str(val or "")
-        except Exception:
-            raw = ""
-    if not raw:
-        raw = platform.processor() or ""
-    clean = re.sub(r"\(R\)|\(TM\)|CPU|Processor|@\s*[\d.]+\s*GHz", "", raw, flags=re.I)
-    clean = re.sub(r"\s+", " ", clean).strip()
-    return clean[:60]
+    return platform_hw.detect_cpu_name()
 
 
 def _get_memory_info() -> tuple[float, float, float]:
-    """Return (used_gb, total_gb, pct) using zero-dependency Win32 GlobalMemoryStatusEx."""
-    if os.name == "nt":
-        try:
-            import ctypes
-
-            class _MEMORYSTATUSEX(ctypes.Structure):
-                _fields_ = [
-                    ("dwLength", ctypes.c_ulong),
-                    ("dwMemoryLoad", ctypes.c_ulong),
-                    ("ullTotalPhys", ctypes.c_ulonglong),
-                    ("ullAvailPhys", ctypes.c_ulonglong),
-                    ("ullTotalPageFile", ctypes.c_ulonglong),
-                    ("ullAvailPageFile", ctypes.c_ulonglong),
-                    ("ullTotalVirtual", ctypes.c_ulonglong),
-                    ("ullAvailVirtual", ctypes.c_ulonglong),
-                    ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
-                ]
-
-            ms = _MEMORYSTATUSEX()
-            ms.dwLength = ctypes.sizeof(_MEMORYSTATUSEX)
-            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(ms)):
-                tot = ms.ullTotalPhys / (1024 ** 3)
-                used = (ms.ullTotalPhys - ms.ullAvailPhys) / (1024 ** 3)
-                pct = float(ms.dwMemoryLoad)
-                return round(used, 2), round(tot, 2), round(pct, 1)
-        except Exception:
-            pass
-    return 0.0, 16.0, 0.0
+    """Return (used_gb, total_gb, pct) delegating to platform_hw."""
+    return platform_hw.get_memory_info()
 
 
-class _SystemMetricsSampler:
-    """Zero-dependency Windows CPU/RAM/GPU/VRAM/Temp sampler for heartbeat telemetry."""
+class _SystemMetricsSampler(platform_hw.SystemMetricsSampler):
+    """Backward-compatible wrapper delegating to platform_hw.SystemMetricsSampler."""
 
-    def __init__(self) -> None:
-        self._prev_cpu: tuple[int, int, int] | None = None
-
-    def _read_cpu_times(self) -> tuple[int, int, int] | None:
-        if os.name != "nt":
-            return None
-        try:
-            import ctypes
-
-            class _FILETIME(ctypes.Structure):
-                _fields_ = [("dwLowDateTime", ctypes.c_uint32), ("dwHighDateTime", ctypes.c_uint32)]
-
-            def _ft2i(ft) -> int:
-                return (int(ft.dwHighDateTime) << 32) | int(ft.dwLowDateTime)
-
-            idle, kern, user = _FILETIME(), _FILETIME(), _FILETIME()
-            if ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kern), ctypes.byref(user)):
-                return _ft2i(idle), _ft2i(kern), _ft2i(user)
-        except Exception:
-            pass
-        return None
-
-    def _sample_cpu_pct(self) -> float | None:
-        cur = self._read_cpu_times()
-        if cur is None:
-            return None
-        if self._prev_cpu is None:
-            self._prev_cpu = cur
-            time.sleep(0.15)
-            cur = self._read_cpu_times()
-            if cur is None:
-                return None
-        di = cur[0] - self._prev_cpu[0]
-        dk = cur[1] - self._prev_cpu[1]
-        du = cur[2] - self._prev_cpu[2]
-        tot = dk + du
-        if tot <= 0:
-            return None
-        self._prev_cpu = cur
-        pct = 100.0 * (tot - di) / tot
-        return round(max(0.0, min(100.0, pct)), 1)
-
-    def sample(self, has_gpu: bool) -> dict:
-        used_gb, tot_gb, ram_pct = _get_memory_info()
-        out: dict = {
-            "cpu_pct": self._sample_cpu_pct(),
-            "ram_used_gb": used_gb,
-            "ram_total_gb": tot_gb,
-            "ram_pct": ram_pct,
-            "gpu_util_pct": None,
-            "vram_used_mb": None,
-            "vram_total_mb": None,
-            "gpu_temp_c": None,
-        }
-        if has_gpu:
-            try:
-                raw = subprocess.check_output(
-                    [
-                        "nvidia-smi",
-                        "--query-gpu=utilization.gpu,memory.used,memory.total,temperature.gpu",
-                        "--format=csv,noheader,nounits",
-                    ],
-                    text=True,
-                    stderr=subprocess.DEVNULL,
-                    timeout=3,
-                    creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
-                ).strip()
-                if raw:
-                    parts = [p.strip() for p in raw.splitlines()[0].split(",")]
-                    if len(parts) >= 4:
-                        out["gpu_util_pct"] = int(float(parts[0]))
-                        out["vram_used_mb"] = int(float(parts[1]))
-                        out["vram_total_mb"] = int(float(parts[2]))
-                        out["gpu_temp_c"] = int(float(parts[3]))
-            except Exception:
-                pass
-        return out
+    def sample(self, has_gpu: bool | None = None, gpus=None) -> dict:
+        return super().sample(gpus=gpus, has_gpu=has_gpu)
 
 
-def _detect_hardware() -> dict:
-    cpu_cnt = os.cpu_count() or 4
-    _, ram_gb, _ = _get_memory_info()
-    gpu_name = "CPU-only"
-    vram_mb = 0
-    has_nvenc = False
-    cflags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
-    try:
-        out = subprocess.check_output(
-            ["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"],
-            text=True,
-            stderr=subprocess.DEVNULL,
-            timeout=5,
-            creationflags=cflags,
-        ).strip()
-        if out:
-            first = out.splitlines()[0]
-            parts = [x.strip() for x in first.split(",")]
-            gpu_name = parts[0]
-            vram_mb = int(float(parts[1])) if len(parts) > 1 else 0
-            has_nvenc = True
-    except Exception:
-        pass
-    if has_nvenc:
-        try:
-            encs = subprocess.check_output(
-                ["ffmpeg", "-hide_banner", "-encoders"],
-                text=True,
-                stderr=subprocess.DEVNULL,
-                timeout=5,
-                creationflags=cflags,
-            )
-            has_nvenc = "h264_nvenc" in encs
-        except Exception:
-            has_nvenc = False
-    # Four-guardrail auto concurrency (CPU, VRAM, physical RAM, hard cap)
-    cpu_cap = max(2, (cpu_cnt - 2) // 2)
-    ram_cap = max(2, int((ram_gb - 4.0) // 1.5))
-    if vram_mb > 0:
-        vram_cap = max(2, int((vram_mb - 2000) // 1100))
-        rec_workers = min(cpu_cap, vram_cap, ram_cap, 12)
-        nvenc_workers = min(2, rec_workers) if has_nvenc else 0
-    else:
-        vram_cap = 0
-        rec_workers = min(cpu_cap, ram_cap, 8)
-        nvenc_workers = 0
-    return {
-        "cpu_logical": cpu_cnt,
-        "cpu_name": _detect_cpu_name(),
-        "ram_total_gb": round(ram_gb, 1),
-        "gpu_name": gpu_name,
-        "vram_mb": vram_mb,
-        "has_nvenc": has_nvenc,
-        "cpu_cap": cpu_cap,
-        "vram_cap": vram_cap,
-        "ram_cap": ram_cap,
-        "recommended_workers": rec_workers,
-        "nvenc_workers": nvenc_workers,
-    }
+def _detect_hardware(
+    encoder_pref: str = "auto",
+    gl_backend_pref: str = "auto",
+    gpu_ids: list[int] | None = None,
+    skip_probe: bool = False,
+) -> dict:
+    hw = dict(
+        platform_hw.detect_hardware(
+            encoder_pref=encoder_pref,
+            gl_backend_pref=gl_backend_pref,
+            gpu_ids=gpu_ids,
+            skip_probe=skip_probe,
+        )
+    )
+    if "ram_total_gb" not in hw:
+        hw["ram_total_gb"] = round(float(hw.get("ram_gb", 0.0)), 1)
+    return hw
 
 
 def _episode_seed(pc_id: str, ep_local_idx: int) -> int:
@@ -273,10 +197,7 @@ def _compose_2x2(tiles: list[tuple[str, np.ndarray]], out_path: Path) -> None:
     tw, th, hh = 640, 360, 28
     canvas = Image.new("RGB", (tw * 2 + 12, (th + hh) * 2 + 12), (22, 24, 28))
     draw = ImageDraw.Draw(canvas)
-    try:
-        font = ImageFont.truetype("arial.ttf", 16)
-    except Exception:
-        font = ImageFont.load_default()
+    font = platform_hw.find_system_font(16)
     for idx, (label, img) in enumerate(tiles[:4]):
         r, c = divmod(idx, 2)
         x0 = 4 + c * (tw + 4)
@@ -695,24 +616,14 @@ def _create_renderer_with_retry(
     max_geom: int = 12000,
     max_attempts: int = 4,
 ) -> mujoco.Renderer:
-    """Create MuJoCo offscreen renderer with backoff retries for transient Windows WGL/gladLoadGL hiccups."""
-    backoffs = (2.0, 3.5, 5.0)
-    last_err: Exception | None = None
-    for attempt in range(1, max(1, max_attempts) + 1):
-        try:
-            return mujoco.Renderer(model, height=height, width=width, max_geom=max_geom)
-        except Exception as e:
-            last_err = e
-            if attempt >= max_attempts:
-                raise
-            wait_s = backoffs[min(attempt - 1, len(backoffs) - 1)]
-            print(
-                f"[GL-RETRY] mujoco.Renderer init failed ({attempt}/{max_attempts}): "
-                f"{type(e).__name__}: {e}; retrying in {wait_s:.1f}s ...",
-                flush=True,
-            )
-            time.sleep(wait_s)
-    raise last_err if last_err else RuntimeError("mujoco.Renderer initialization failed")
+    """Create MuJoCo offscreen renderer with backoff retries via gl_backend."""
+    return gl_backend.create_renderer_with_retry(
+        model,
+        height=height,
+        width=width,
+        max_geom=max_geom,
+        max_attempts=max_attempts,
+    )
 
 
 def run_single_episode(
@@ -722,11 +633,23 @@ def run_single_episode(
     wall: WallFrame,
     seed: int,
     out_root: Path,
-    use_nvenc: bool,
+    use_nvenc: bool | None = None,
     smoke_mode: bool = False,
     progress_cb=None,
+    encoder: str | None = None,
+    vaapi_device: str | None = None,
 ) -> dict:
-    """Plan, safety-gate, render 6 independent 720p RGB MP4s, write LeRobot v3 parquet, QC & atomically commit."""
+    """Plan, safety-gate, render independent 720p RGB MP4s, write LeRobot v3 parquet, QC & atomically commit."""
+    if encoder is not None:
+        resolved_encoder = video_encoder.normalize_encoder_name(encoder)
+        eff_use_nvenc = resolved_encoder != "libx264"
+    elif use_nvenc is False:
+        resolved_encoder = "libx264"
+        eff_use_nvenc = False
+    else:
+        resolved_encoder = "auto"
+        eff_use_nvenc = True if use_nvenc is None else bool(use_nvenc)
+
     ep_name = f"ep_{ep_global_id:06d}"
     done_dir = out_root / "episodes" / pc_id / f"{ep_name}_DONE"
     tmp_dir = out_root / "episodes" / pc_id / f"{ep_name}_tmp"
@@ -756,7 +679,7 @@ def run_single_episode(
     else:
         paint_wall = DynamicSurfaceWall3D(model, wall.width_m, float(profile["wall_height"]), float(plan["sweep_speed"]), seed=plan["seed"], process_mode=pmode)
     renderer = _create_renderer_with_retry(model, height=h, width=w, max_geom=12000, max_attempts=4)
-    renderer._gl_context.make_current()
+    gl_backend.make_context_current(renderer)
     paint_wall.upload_if_dirty(renderer._mjr_context)
 
     opt = mujoco.MjvOption()
@@ -775,7 +698,14 @@ def run_single_episode(
     writers = {
         cname: FFmpegPipeWriter(
             tmp_dir / "videos" / f"{cname}.mp4",
-            w, h, fps=fps, is_depth=False, use_nvenc=use_nvenc, crf_or_cq=23,
+            w,
+            h,
+            fps=fps,
+            is_depth=False,
+            use_nvenc=eff_use_nvenc,
+            crf_or_cq=23,
+            encoder=resolved_encoder,
+            vaapi_device=vaapi_device,
         )
         for cname in cameras
     }
@@ -835,7 +765,7 @@ def run_single_episode(
                 wall, base_u, lv, tcp_pos, plan["cam_jitter"], plan["standoff"], plan["work_u_center"], smoke_mode=smoke_mode
             )
             if paint_wall.dirty:
-                renderer._gl_context.make_current()
+                gl_backend.make_context_current(renderer)
                 paint_wall.upload_if_dirty(renderer._mjr_context)
 
             t_s = fi / float(fps)
@@ -870,6 +800,12 @@ def run_single_episode(
         for wr in writers.values():
             wr.close()
         renderer.close()
+
+    actual_encoder = (
+        next(iter(writers.values())).encoder_name
+        if writers
+        else resolved_encoder
+    )
 
     # Write LeRobot v3 parquet
     write_episode_parquet(
@@ -917,7 +853,7 @@ def run_single_episode(
         "camera_hours": sim_hours,
         "hours_mode": "sim_1x",
         "render_wall_sec": round(dt, 2),
-        "encoder": "h264_nvenc" if use_nvenc else "libx264_superfast",
+        "encoder": actual_encoder,
         "perturb": {
             "palette_id": plan.get("palette_id", ""),
             "standoff_m": round(plan["standoff"], 4),
@@ -962,6 +898,7 @@ def run_single_episode(
         "ep_dir": str(done_dir),
         "ready_v3_dir": str(ready_dir) if ready_dir else "",
         "num_frames": n_frames,
+        "encoder": actual_encoder,
         "camera_hours": ep_meta["camera_hours"],
         "render_wall_sec": ep_meta["render_wall_sec"],
         "cam_fps": qc_report["cam_fps"],
@@ -971,9 +908,136 @@ def run_single_episode(
     }
 
 
-def _send_heartbeat(url: str, payload: dict, user: str = "", password: str = "") -> None:
+_FAKE_IP_NETS = (
+    ipaddress.ip_network("198.18.0.0/15"),
+    ipaddress.ip_network("2001:2::/48"),
+)
+_PUBLIC_DNS_CACHE: dict[str, tuple[str, float]] = {}
+_HB_STATE: dict[str, object] = {"ok_logged": False, "last_warn_ts": 0.0}
+
+
+def _is_fake_ip(ip: str) -> bool:
+    """Return True if ip falls inside common proxy Fake-IP ranges (198.18.0.0/15, 2001:2::/48)."""
+    try:
+        addr = ipaddress.ip_address(ip.strip())
+    except ValueError:
+        return False
+    return any(addr in net for net in _FAKE_IP_NETS)
+
+
+def _resolve_public_ipv4(
+    hostname: str,
+    dns_servers: tuple[str, ...] = ("223.5.5.5", "119.29.29.29"),
+    timeout: float = 2.5,
+) -> str:
+    """Minimal stdlib UDP DNS A-record lookup bypassing local Fake-IP stub resolvers."""
+    now = time.time()
+    cached = _PUBLIC_DNS_CACHE.get(hostname)
+    if cached and (now - cached[1]) < 600.0:
+        return cached[0]
+
+    labels = [part.encode("ascii", errors="ignore") for part in hostname.strip(".").split(".") if part]
+    if not labels:
+        return ""
+    txid = os.urandom(2)
+    header = txid + struct.pack("!HHHHH", 0x0100, 1, 0, 0, 0)
+    qname = b"".join(bytes([len(lb)]) + lb for lb in labels) + b"\x00"
+    packet = header + qname + struct.pack("!HH", 1, 1)  # QTYPE=A, QCLASS=IN
+
+    def _skip_name(buf: bytes, pos: int) -> int:
+        while pos < len(buf):
+            length = buf[pos]
+            if length == 0:
+                return pos + 1
+            if (length & 0xC0) == 0xC0:
+                return pos + 2
+            pos += 1 + length
+        return len(buf)
+
+    for server in dns_servers:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.settimeout(timeout)
+        try:
+            sock.sendto(packet, (server, 53))
+            resp, _ = sock.recvfrom(1500)
+            if len(resp) < 12 or resp[:2] != txid:
+                continue
+            ancount = struct.unpack("!H", resp[6:8])[0]
+            offset = _skip_name(resp, 12) + 4
+            for _ in range(ancount):
+                offset = _skip_name(resp, offset)
+                if offset + 10 > len(resp):
+                    break
+                rtype, rclass, _ttl, rdlen = struct.unpack("!HHIH", resp[offset:offset + 10])
+                offset += 10
+                rdata = resp[offset:offset + rdlen]
+                offset += rdlen
+                if rtype == 1 and rclass == 1 and rdlen == 4:
+                    cand = socket.inet_ntoa(rdata)
+                    if not _is_fake_ip(cand):
+                        _PUBLIC_DNS_CACHE[hostname] = (cand, now)
+                        return cand
+        except Exception:
+            continue
+        finally:
+            sock.close()
+    return ""
+
+
+class _DirectIPHTTPSConnection(http.client.HTTPSConnection):
+    """HTTPSConnection that connects TCP to a pinned IP while keeping TLS SNI/cert validation on host."""
+
+    def __init__(self, host: str, connect_ip: str, port: int = 443, timeout: float = 5.0) -> None:
+        self._connect_ip = connect_ip
+        super().__init__(host=host, port=port, timeout=timeout, context=ssl.create_default_context())
+
+    def connect(self) -> None:
+        raw_sock = socket.create_connection((self._connect_ip, self.port), self.timeout, self.source_address)
+        if self._tunnel_host:
+            self.sock = raw_sock
+            self._tunnel()
+        self.sock = self._context.wrap_socket(raw_sock, server_hostname=self.host)
+
+
+def _post_heartbeat_direct(
+    base_url: str,
+    data: bytes,
+    headers: dict[str, str],
+    connect_ip: str,
+    timeout: float = 5.0,
+) -> bool:
+    parsed = urllib.parse.urlsplit(base_url)
+    host = parsed.hostname or ""
+    if not host or not connect_ip:
+        return False
+    is_https = parsed.scheme.lower() == "https"
+    port = parsed.port or (443 if is_https else 80)
+    path = (parsed.path.rstrip("/") + "/api/heartbeat") or "/api/heartbeat"
+    req_headers = dict(headers)
+    req_headers["Host"] = parsed.netloc
+    conn = (
+        _DirectIPHTTPSConnection(host=host, connect_ip=connect_ip, port=port, timeout=timeout)
+        if is_https
+        else http.client.HTTPConnection(host=connect_ip, port=port, timeout=timeout)
+    )
+    try:
+        conn.request("POST", path, body=data, headers=req_headers)
+        resp = conn.getresponse()
+        resp.read()
+        return 200 <= resp.status < 300
+    finally:
+        conn.close()
+
+
+def _send_heartbeat(
+    url: str,
+    payload: dict,
+    user: str = "",
+    password: str = "",
+    resolve_ip: str = "",
+) -> bool:
     if not url:
-        return
+        return False
     data = json.dumps(payload).encode("utf-8")
     headers = {"Content-Type": "application/json"}
     if user:
@@ -982,15 +1046,69 @@ def _send_heartbeat(url: str, payload: dict, user: str = "", password: str = "")
     candidates = [url]
     if url.lower().startswith("https://"):
         candidates.append("http://" + url[8:])
+
+    pinned_ip = resolve_ip.strip()
+    last_err = ""
+
+    def _mark_ok(via: str) -> None:
+        if not _HB_STATE["ok_logged"]:
+            _HB_STATE["ok_logged"] = True
+            print(f"[MONITOR] Heartbeat OK -> {via}", flush=True)
+
+    # 1. Explicit pinned IP: try SNI direct-IP first to avoid Fake-IP timeouts.
+    if pinned_ip:
+        for base in candidates:
+            try:
+                if _post_heartbeat_direct(base, data, headers, pinned_ip, timeout=5.0):
+                    _mark_ok(f"{base} (direct {pinned_ip})")
+                    return True
+            except Exception as exc:
+                last_err = f"{type(exc).__name__}: {exc}"
+                continue
+
+    # 2. Normal system DNS / urllib path.
     for base in candidates:
         try:
             endpoint = base.rstrip("/") + "/api/heartbeat"
             req = urllib.request.Request(endpoint, data=data, headers=headers, method="POST")
-            with urllib.request.urlopen(req, timeout=5.0):
-                return
-        except Exception:
-            # Monitor offline or TLS pending never stops production!
+            with urllib.request.urlopen(req, timeout=5.0) as resp:
+                if 200 <= getattr(resp, "status", 200) < 300:
+                    _mark_ok(base)
+                    return True
+        except Exception as exc:
+            last_err = f"{type(exc).__name__}: {exc}"
             continue
+
+    # 3. Auto-fallback if system DNS resolved hostname to a proxy Fake-IP.
+    if not pinned_ip:
+        parsed = urllib.parse.urlsplit(url)
+        host = parsed.hostname or ""
+        has_fake_ip = False
+        if host:
+            try:
+                for info in socket.getaddrinfo(host, parsed.port or 443, type=socket.SOCK_STREAM):
+                    if _is_fake_ip(str(info[4][0])):
+                        has_fake_ip = True
+                        break
+            except Exception:
+                pass
+        if has_fake_ip:
+            real_ip = _resolve_public_ipv4(host)
+            if real_ip:
+                for base in candidates:
+                    try:
+                        if _post_heartbeat_direct(base, data, headers, real_ip, timeout=5.0):
+                            _mark_ok(f"{base} (auto-direct {real_ip}, bypassed Fake-IP)")
+                            return True
+                    except Exception as exc:
+                        last_err = f"{type(exc).__name__}: {exc}"
+                        continue
+
+    now = time.time()
+    if (now - float(_HB_STATE["last_warn_ts"] or 0.0)) >= 60.0:
+        _HB_STATE["last_warn_ts"] = now
+        print(f"[MONITOR] Heartbeat failed for {url}: {last_err or 'unknown error'}", flush=True)
+    return False
 
 
 def _default_pc_id() -> str:
@@ -999,129 +1117,13 @@ def _default_pc_id() -> str:
     return f"PC-{host}-{mac4}"
 
 
-_INVALID_LAN_PREFIXES = ("127.", "169.254.", "198.18.", "0.")
-_VIRTUAL_ADAPTER_KEYWORDS = (
-    "vethernet",
-    "hyper-v",
-    "wsl",
-    "vmware",
-    "virtualbox",
-    "vbox",
-    "docker",
-    "virtual",
-    "loopback",
-    "clash",
-    "mihomo",
-    "meta",
-    "wintun",
-    "wireguard",
-    "zerotier",
-    "tailscale",
-    "sangfor",
-    "tap-",
-    "tun",
-)
-_IPV4_RE = re.compile(r"\b(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\b")
-
-
-def _ipv4_key(ip: str) -> tuple[int, int, int, int]:
-    try:
-        parts = [int(x) for x in ip.split(".")]
-        if len(parts) == 4 and all(0 <= x <= 255 for x in parts):
-            return (parts[0], parts[1], parts[2], parts[3])
-    except Exception:
-        pass
-    return (999, 999, 999, 999)
-
-
 def _is_valid_lan_ip(ip: str) -> bool:
-    if not ip or ip.startswith(_INVALID_LAN_PREFIXES):
-        return False
-    return _ipv4_key(ip) != (999, 999, 999, 999)
+    return platform_hw.is_valid_lan_ip(ip)
 
 
 def _parse_ipconfig_text(text: str) -> dict[str, dict]:
-    """Parse Windows `ipconfig` output (English or Chinese) into per-IP adapter metadata."""
-    adapter_info: dict[str, dict] = {}
-    cur_adapter = ""
-    cur_virtual = False
-    cur_ips: list[str] = []
-    cur_has_gw = False
-    in_gateway = False
-
-    def _flush() -> None:
-        if not cur_adapter:
-            return
-        for ip in cur_ips:
-            adapter_info[ip] = {
-                "is_virtual": cur_virtual,
-                "has_gateway": cur_has_gw,
-                "adapter": cur_adapter,
-            }
-
-    for raw_line in text.splitlines():
-        line = raw_line.rstrip("\r\n")
-        stripped = line.strip()
-        if not stripped:
-            in_gateway = False
-            continue
-        # Non-indented line ending with ':' starts a new adapter section
-        if not line[:1].isspace() and stripped.endswith(":"):
-            _flush()
-            cur_adapter = stripped[:-1].strip()
-            low = cur_adapter.lower()
-            cur_virtual = any(k in low for k in _VIRTUAL_ADAPTER_KEYWORDS)
-            cur_ips = []
-            cur_has_gw = False
-            in_gateway = False
-            continue
-        if not cur_adapter:
-            continue
-        low_line = stripped.lower()
-        if "ipv4" in low_line and ":" in stripped:
-            in_gateway = False
-            val = stripped.split(":", 1)[1]
-            for m in _IPV4_RE.findall(val):
-                if _is_valid_lan_ip(m):
-                    cur_ips.append(m)
-            continue
-        if ("default gateway" in low_line or "默认网关" in stripped) and ":" in stripped:
-            in_gateway = True
-            val = stripped.split(":", 1)[1]
-            for m in _IPV4_RE.findall(val):
-                if m != "0.0.0.0" and _ipv4_key(m) != (999, 999, 999, 999):
-                    cur_has_gw = True
-            continue
-        if in_gateway:
-            # Continuation line for multi-line gateway (IPv6 first line, IPv4 second line)
-            if ":" in stripped and any(ch.isalpha() or ord(ch) > 127 for ch in stripped.split(":", 1)[0]):
-                in_gateway = False
-            else:
-                for m in _IPV4_RE.findall(stripped):
-                    if m != "0.0.0.0" and _ipv4_key(m) != (999, 999, 999, 999):
-                        cur_has_gw = True
-    _flush()
-    return adapter_info
-
-
-def _parse_windows_ipconfig_adapters() -> dict[str, dict]:
-    """Zero-dependency Windows adapter inspection to distinguish physical NICs from Hyper-V/WSL/VPN."""
-    if os.name != "nt":
-        return {}
-    try:
-        raw = subprocess.check_output(
-            ["ipconfig"],
-            stderr=subprocess.DEVNULL,
-            timeout=3,
-            creationflags=subprocess.CREATE_NO_WINDOW,
-        )
-        try:
-            text = raw.decode("mbcs")
-        except Exception:
-            text = raw.decode("utf-8", errors="replace")
-        return _parse_ipconfig_text(text)
-    except Exception:
-        return {}
+    """Backward-compatible wrapper delegating to platform_hw.parse_ipconfig_text."""
+    return platform_hw.parse_ipconfig_text(text)
 
 
 def _select_primary_lan_ip(
@@ -1129,65 +1131,13 @@ def _select_primary_lan_ip(
     outbound_ip: str = "",
     adapter_info: dict[str, dict] | None = None,
 ) -> tuple[str, list[str]]:
-    """Select the real LAN IPv4 address, filtering out virtual adapters and `.1` bridge addresses."""
-    info_map = adapter_info or {}
-    valid_ips = {ip for ip in ips if _is_valid_lan_ip(ip)}
-    if outbound_ip and _is_valid_lan_ip(outbound_ip):
-        valid_ips.add(outbound_ip)
-    if not valid_ips:
-        return "", []
-
-    def _rank(ip: str) -> tuple[int, int, int, int, int, tuple[int, int, int, int]]:
-        meta = info_map.get(ip, {})
-        is_virtual = 1 if meta.get("is_virtual") else 0
-        has_gw = bool(meta.get("has_gateway")) or (bool(outbound_ip) and ip == outbound_ip)
-        no_gateway = 0 if has_gw else 1
-        not_outbound = 0 if (outbound_ip and ip == outbound_ip) else 1
-        is_bridge_dot1 = 1 if ip.endswith(".1") else 0
-        if ip.startswith("172.17."):
-            subnet_prio = 0
-        elif ip.startswith(("192.168.", "10.", "172.")):
-            subnet_prio = 1
-        else:
-            subnet_prio = 2
-        return (is_virtual, no_gateway, not_outbound, is_bridge_dot1, subnet_prio, _ipv4_key(ip))
-
-    ranked = sorted(valid_ips, key=_rank)
-    primary = ranked[0]
-    non_virtual = [ip for ip in valid_ips if not info_map.get(ip, {}).get("is_virtual")]
-    sorted_ips = sorted(non_virtual or valid_ips, key=_ipv4_key)
-    return primary, sorted_ips
+    """Backward-compatible wrapper delegating to platform_hw.select_primary_lan_ip."""
+    return platform_hw.select_primary_lan_ip(ips, outbound_ip=outbound_ip, adapter_info=adapter_info)
 
 
 def _detect_lan_ips() -> tuple[str, list[str]]:
-    """Detect local IPv4 addresses, prioritizing real physical/default-route NICs over virtual switches."""
-    ips: set[str] = set()
-    try:
-        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
-            ip = str(info[4][0])
-            if _is_valid_lan_ip(ip):
-                ips.add(ip)
-    except Exception:
-        pass
-    outbound_ip = ""
-    for probe_host in ("223.5.5.5", "114.114.114.114"):
-        try:
-            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-            s.settimeout(0.5)
-            try:
-                s.connect((probe_host, 80))
-                cand = str(s.getsockname()[0])
-                if _is_valid_lan_ip(cand):
-                    outbound_ip = cand
-                    ips.add(cand)
-                    break
-            finally:
-                s.close()
-        except Exception:
-            continue
-    adapter_info = _parse_windows_ipconfig_adapters()
-    ips.update(ip for ip in adapter_info if _is_valid_lan_ip(ip))
-    return _select_primary_lan_ip(ips, outbound_ip=outbound_ip, adapter_info=adapter_info)
+    """Backward-compatible wrapper delegating to platform_hw.detect_lan_ips."""
+    return platform_hw.detect_lan_ips()
 
 
 def _vdc_base2(n: int) -> float:
@@ -1329,19 +1279,22 @@ def _write_local_status_html(out_root: Path, hb: dict, ready_packs: list[str]) -
         t_str = f" · {hb['gpu_temp_c']}°C" if hb.get("gpu_temp_c") is not None else ""
         perf_parts.append(f"GPU {hb['gpu_util_pct']}%{v_str}{t_str}")
     perf_line = f"<p><b>实时硬件占用：</b>{' &nbsp;|&nbsp; '.join(perf_parts)}</p>" if perf_parts else ""
+    ready_display = "ready_to_copy\\" if os.name == "nt" else "ready_to_copy/"
+    gl_tag = f" · GL={hb['gl_backend']}" if hb.get("gl_backend") else ""
+    enc_tag = f" · 编码={hb['encoder_summary']}" if hb.get("encoder_summary") else ""
     html = f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta http-equiv="refresh" content="5">
 <title>{hb['pc_id']} 实时生产状态</title>
-<style>body{{font-family:'Microsoft YaHei',sans-serif;background:#0f1419;color:#e6edf3;margin:22px}}
+<style>body{{font-family:'Microsoft YaHei','PingFang SC','Noto Sans CJK SC',system-ui,sans-serif;background:#0f1419;color:#e6edf3;margin:22px}}
 .box{{background:#161d26;border:1px solid #263241;border-radius:8px;padding:14px 18px;margin-bottom:14px}}
 b{{color:#3fb950}} code{{color:#79c0ff}}</style></head><body>
 <h2>本机实时生产状态 — {hb['pc_id']}（每 5 秒自动刷新）</h2>
 <div class="box">
   <p><b>已完成交付包：</b>{len(ready_packs)} 面墙 &nbsp;|&nbsp; <b>累计实录时长：</b>{hb['camera_hours']:.2f} / {hb['target_hours']:.0f} h &nbsp;|&nbsp; <b>已运行时长：</b>{uptime_str} &nbsp;|&nbsp; <b>失败重试：</b>{hb['failed_episodes']}</p>
-  <p><b>实录速度：</b>{hb['vid_min_per_hr']:.0f} min/h &nbsp;|&nbsp; <b>GPU：</b>{hb['gpu_name']} ({hb['workers']} 路 · {hb.get('num_cameras', 3)}视角) &nbsp;|&nbsp; <b>磁盘剩余：</b>{hb['free_disk_gb']:.1f} GB</p>
+  <p><b>实录速度：</b>{hb['vid_min_per_hr']:.0f} min/h &nbsp;|&nbsp; <b>GPU：</b>{hb['gpu_name']} ({hb['workers']} 路 · {hb.get('num_cameras', 3)}视角{gl_tag}{enc_tag}) &nbsp;|&nbsp; <b>磁盘剩余：</b>{hb['free_disk_gb']:.1f} GB</p>
   {perf_line}
   <p><b>当前任务：</b>{hb['current']}</p>
   {up_line}
-  <p><b>随时拷贝目录：</b><code>ready_to_copy\\</code>（含 <code>READY.ok</code> 即表示已完成、可立刻拷走）</p>
+  <p><b>随时拷贝目录：</b><code>{ready_display}</code>（含 <code>READY.ok</code> 即表示已完成、可立刻拷走）</p>
   {prev_html}
 </div>
 <div class="box"><h3>最近已完成可拷贝的 LeRobot v3.0 墙面交付包</h3><ul>{items}</ul></div>
@@ -1354,7 +1307,17 @@ def _worker_entry(args_dict: dict) -> None:
     wid = args_dict["worker_id"]
     n_workers = args_dict["n_workers"]
     pc_id = args_dict["pc_id"]
-    use_nvenc = args_dict["use_nvenc"]
+    encoder_pref = str(
+        args_dict.get("encoder")
+        or ("auto" if args_dict.get("use_nvenc", True) else "libx264")
+    )
+    vaapi_device = args_dict.get("vaapi_device") or None
+    use_nvenc = bool(
+        args_dict.get(
+            "use_nvenc",
+            video_encoder.normalize_encoder_name(encoder_pref) != "libx264",
+        )
+    )
     profile = load_robot_profile(Path(args_dict["profile"]))
     stations = _shuffle_stations_for_pc(load_wall_stations(Path(args_dict["stations"])), pc_id)
     out_root = Path(args_dict["out_dir"])
@@ -1377,7 +1340,7 @@ def _worker_entry(args_dict: dict) -> None:
         payload = {
             "worker_id": wid,
             "state": state,
-            "encoder": "nvenc" if use_nvenc else "x264",
+            "encoder": video_encoder.normalize_encoder_name(encoder_pref),
             "current_ep": cur_ep,
             "done_episodes": done_cnt,
             "failed_episodes": fail_cnt,
@@ -1480,6 +1443,7 @@ def _worker_entry(args_dict: dict) -> None:
             res = run_single_episode(
                 ep_global_id, pc_id, profile, st_wall, seed, out_root,
                 use_nvenc=use_nvenc, smoke_mode=False, progress_cb=_on_progress,
+                encoder=encoder_pref, vaapi_device=vaapi_device,
             )
             done_cnt += 1
             ep_h = float(res.get("camera_hours", 0.0))
@@ -1513,9 +1477,47 @@ def _worker_entry(args_dict: dict) -> None:
         idx += n_workers
 
 
+def _parse_gpu_ids(raw: str | list | None) -> list[int] | None:
+    if raw is None:
+        return None
+    if isinstance(raw, list):
+        vals = [int(x) for x in raw if str(x).strip() != ""]
+        return vals or None
+    s = str(raw).strip()
+    if not s:
+        return None
+    vals = [int(tok.strip()) for tok in s.split(",") if tok.strip() != ""]
+    return vals or None
+
+
 def main() -> None:
     cfg_file = ROOT / "machine_config.json"
     mcfg = json.loads(cfg_file.read_text(encoding="utf-8")) if cfg_file.exists() else {}
+
+    cfg_gpu_ids = mcfg.get("gpu_ids")
+    default_gpu_ids = (
+        ",".join(str(x) for x in cfg_gpu_ids)
+        if isinstance(cfg_gpu_ids, list)
+        else str(cfg_gpu_ids or "")
+    )
+    encoder_choices = sorted(
+        {
+            "auto",
+            "nvenc",
+            "amf",
+            "qsv",
+            "vaapi",
+            "mf",
+            "x264",
+            "h264_nvenc",
+            "h264_amf",
+            "h264_qsv",
+            "h264_vaapi",
+            "h264_mf",
+            "libx264",
+        }
+        | set(getattr(video_encoder, "ENCODER_ALIASES", {}).keys())
+    )
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--pc-id", type=str, default=str(mcfg.get("pc_id") or _default_pc_id()))
@@ -1524,10 +1526,14 @@ def main() -> None:
     parser.add_argument("--approved-stations", type=Path, default=ROOT / str(mcfg.get("approved_stations") or "configs/wall_stations_3m2.json"))
     parser.add_argument("--out-dir", type=Path, default=ROOT / str(mcfg.get("out_dir") or "output_data"))
     parser.add_argument("--workers", type=str, default=str(mcfg.get("workers") or "auto"))
+    parser.add_argument("--encoder", type=str, choices=encoder_choices, default=str(mcfg.get("encoder") or "auto"))
+    parser.add_argument("--gl-backend", type=str, choices=list(gl_backend.GL_BACKENDS), default=str(mcfg.get("gl_backend") or "auto"))
+    parser.add_argument("--gpu-ids", type=str, default=default_gpu_ids, help="Optional comma-separated GPU indices, e.g. 0,1")
     parser.add_argument("--target-hours", type=float, default=float(mcfg.get("target_hours", 250.0)), help="Target total camera-hours for this PC")
     parser.add_argument("--monitor-url", type=str, default=str(mcfg.get("monitor_url") or ""))
     parser.add_argument("--monitor-user", type=str, default=str(mcfg.get("monitor_user") or ""))
     parser.add_argument("--monitor-pass", type=str, default=str(mcfg.get("monitor_pass") or ""))
+    parser.add_argument("--monitor-resolve-ip", type=str, default=str(mcfg.get("monitor_resolve_ip") or ""), help="Optional pinned public IP for monitor SNI direct-IP connect (bypasses Fake-IP TUN proxies)")
     parser.add_argument("--upload-target", type=str, default=str(mcfg.get("upload_target") or ""))
     parser.add_argument("--upload-user", type=str, default=str(mcfg.get("upload_user") or mcfg.get("monitor_user") or "kelan"))
     parser.add_argument("--upload-pass", type=str, default=str(mcfg.get("upload_pass") or mcfg.get("monitor_pass") or "kelan@123"))
@@ -1540,8 +1546,18 @@ def main() -> None:
         _worker_entry(json.loads(args._child_config))
         return
 
-    hw = _detect_hardware()
+    gpu_ids = _parse_gpu_ids(args.gpu_ids)
+    hw = _detect_hardware(
+        encoder_pref=args.encoder,
+        gl_backend_pref=args.gl_backend,
+        gpu_ids=gpu_ids,
+    )
+    raw_gpus = platform_hw.detect_gpus()
+    if gpu_ids:
+        id_set = set(gpu_ids)
+        raw_gpus = [g for g in raw_gpus if g.index in id_set] or raw_gpus
     lan_ip, lan_ips = _detect_lan_ips()
+    ready_hint = "output_data\\ready_to_copy\\" if os.name == "nt" else "output_data/ready_to_copy/"
     print("=" * 64)
     print("  墙面交付一键全自动生产（零输入、断电自动续跑、外网可上报）")
     if lan_ip:
@@ -1551,15 +1567,20 @@ def main() -> None:
     if args.upload_target.strip():
         keep_mode = "校验后自动删本地包" if args.delete_after_upload else "保留本地副本"
         print(f"  自动汇总目标: {args.upload_target.strip()}  ({keep_mode})")
-    print("  每完成一整面墙，自动导出独立 LeRobot v3.0 包至 output_data\\ready_to_copy\\")
+    print(f"  每完成一整面墙，自动导出独立 LeRobot v3.0 包至 {ready_hint}")
     print("  可随时双击“查看实时进度.bat”打开本机进度页")
     print("=" * 64)
     print(f"=== Wall Delivery Worker | PC={args.pc_id} ===")
-    print(f"  GPU: {hw['gpu_name']} ({hw['vram_mb']} MB) | NVENC={hw['has_nvenc']}")
+    print(f"  OS: {hw.get('os_name', '')} | GL: {hw.get('gl_backend', '')} | Vendor: {hw.get('gpu_vendor', '')}")
+    print(
+        f"  GPU: {hw['gpu_name']} ({hw['vram_mb']} MB, count={hw.get('gpu_count', 0)}) | "
+        f"NVENC={hw['has_nvenc']} | Encoder={hw.get('selected_encoder', '')} ({hw.get('encoder_summary', '')})"
+    )
     print(f"  CPU: {hw['cpu_name'] or '-'} ({hw['cpu_logical']} threads) | RAM: {hw['ram_total_gb']} GB")
+    hw_enc_w = int(hw.get("hw_enc_workers", hw.get("nvenc_workers", 0)))
     print(
         f"  Recommended: {hw['recommended_workers']} workers "
-        f"({hw['nvenc_workers']} NVENC + {hw['recommended_workers']-hw['nvenc_workers']} x264 -threads 2) "
+        f"({hw_enc_w} {hw.get('selected_encoder', 'HW')} + {max(0, hw['recommended_workers'] - hw_enc_w)} x264 -threads 2) "
         f"[caps: cpu={hw['cpu_cap']}, vram={hw['vram_cap'] or '-'}, ram={hw['ram_cap']}]"
     )
 
@@ -1569,7 +1590,7 @@ def main() -> None:
     stations = load_wall_stations(args.approved_stations)
 
     if args.smoke_test:
-        print(f"\n[SMOKE TEST] Running 2 short unique vertical-spray episodes (6 separate 720p RGB MP4s each) ...")
+        print(f"\n[SMOKE TEST] Running 2 short unique vertical-spray episodes (independent 720p RGB MP4s each) ...")
         smoke_dir = out_root / f"smoke_{args.pc_id}"
         if smoke_dir.exists():
             shutil.rmtree(smoke_dir)
@@ -1580,13 +1601,16 @@ def main() -> None:
             seed = _episode_seed(args.pc_id, eid)
             res = run_single_episode(
                 eid, args.pc_id, profile, st_wall, seed, smoke_dir,
-                use_nvenc=hw["has_nvenc"], smoke_mode=True,
+                use_nvenc=(hw.get("selected_encoder") == "h264_nvenc"),
+                smoke_mode=True,
+                encoder=hw.get("selected_encoder", args.encoder),
+                vaapi_device=hw.get("vaapi_device"),
             )
             results.append(res)
             print(
                 f"  Episode {eid} ({st_wall.station_id}): {res['status']} | {res['num_frames']}f | "
-                f"{res['cam_fps']} cam-fps | self={res['min_self_mm']}mm wall={res['min_wall_mm']}mm | "
-                f"wall_time={res['render_wall_sec']}s"
+                f"enc={res.get('encoder', '-')} | {res['cam_fps']} cam-fps | "
+                f"self={res['min_self_mm']}mm wall={res['min_wall_mm']}mm | wall_time={res['render_wall_sec']}s"
             )
         merged_dir = smoke_dir / "lerobot_v3_smoke"
         print("\n[SMOKE TEST] Merging into LeRobot v3.0 dataset ...")
@@ -1603,7 +1627,12 @@ def main() -> None:
         return
 
     n_workers = hw["recommended_workers"] if args.workers == "auto" else max(1, int(args.workers))
-    n_nvenc = hw["nvenc_workers"] if args.workers == "auto" else min(hw["nvenc_workers"], n_workers)
+    worker_encoders = video_encoder.plan_worker_encoders(
+        n_workers,
+        hw["selected_encoder"],
+        max(1, int(hw.get("gpu_count", 1) or 1)),
+    )
+    hw_gpus: list[dict] = list(hw.get("gpus") or [])
 
     # Clean leftover staging / temp dirs in ready_to_copy from interrupted exports
     ready_root = out_root / "ready_to_copy"
@@ -1683,30 +1712,57 @@ def main() -> None:
 
     # Spawn supervised child processes + heartbeat loop
     daemon_start_ts = time.time()
-    procs: list[tuple[int, subprocess.Popen, dict]] = []
+    shutdown_event = threading.Event()
+
+    def _handle_stop_signal(signum, frame) -> None:
+        shutdown_event.set()
+        upload_stop.set()
+
+    try:
+        signal.signal(signal.SIGTERM, _handle_stop_signal)
+    except (AttributeError, OSError, ValueError):
+        pass
+
+    procs: list[tuple[int, subprocess.Popen, dict, dict[str, str]]] = []
     for wid in range(n_workers):
         if wid > 0:
             time.sleep(1.5)
+        w_enc = worker_encoders[wid] if wid < len(worker_encoders) else "libx264"
+        gpu = hw_gpus[wid % len(hw_gpus)] if hw_gpus else None
+        gpu_vaapi = (gpu.get("render_node") if isinstance(gpu, dict) else None) or hw.get("vaapi_device")
         cfg = {
             "worker_id": wid,
             "n_workers": n_workers,
             "pc_id": args.pc_id,
-            "use_nvenc": (wid < n_nvenc),
+            "use_nvenc": (w_enc == "h264_nvenc"),
+            "encoder": w_enc,
+            "vaapi_device": gpu_vaapi,
+            "gl_backend": hw["gl_backend"],
+            "gpu_index": gpu.get("index") if isinstance(gpu, dict) else None,
             "profile": str(args.profile.resolve()),
             "stations": str(args.approved_stations.resolve()),
             "out_dir": str(out_root),
             "target_hours": args.target_hours,
         }
-        p = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--_child-config", json.dumps(cfg)])
-        procs.append((wid, p, cfg))
+        child_env = gl_backend.child_gl_env(dict(os.environ), hw["gl_backend"], gpu, wid)
+        p = subprocess.Popen(
+            [sys.executable, str(Path(__file__).resolve()), "--_child-config", json.dumps(cfg)],
+            env=child_env,
+        )
+        procs.append((wid, p, cfg, child_env))
 
-    print(f"Started {n_workers} workers ({n_nvenc} NVENC + {n_workers-n_nvenc} x264). Press Ctrl+C to stop gracefully.")
-    metrics_sampler = _SystemMetricsSampler()
+    enc_counts: dict[str, int] = {}
+    for _we in worker_encoders:
+        enc_counts[_we] = enc_counts.get(_we, 0) + 1
+    enc_plan_str = " + ".join(f"{cnt} {name}" for name, cnt in enc_counts.items())
+    actual_encoder_summary = " + ".join(f"{cnt}x{name}" for name, cnt in enc_counts.items())
+    print(f"Started {n_workers} workers ({enc_plan_str}; GL={hw['gl_backend']}). Press Ctrl+C to stop gracefully.")
+    metrics_sampler = platform_hw.SystemMetricsSampler()
     drain_start_ts: float | None = None
     try:
-        while True:
+        while not shutdown_event.is_set():
             alive = 0
-            for i, (wid, p, cfg) in enumerate(procs):
+            for i, (wid, p, cfg, child_env) in enumerate(procs):
                 rc = p.poll()
                 if rc is None:
                     alive += 1
@@ -1721,17 +1777,24 @@ def main() -> None:
                             st_obj = {}
                     if st_obj.get("state") != "TARGET_REACHED":
                         print(f"[SUPERVISOR] Worker {wid} exited rc={rc}; restarting in 2s ...", flush=True)
-                        time.sleep(2.0)
-                        np_ = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--_child-config", json.dumps(cfg)])
-                        procs[i] = (wid, np_, cfg)
+                        if shutdown_event.wait(2.0):
+                            break
+                        np_ = subprocess.Popen(
+                            [sys.executable, str(Path(__file__).resolve()), "--_child-config", json.dumps(cfg)],
+                            env=child_env,
+                        )
+                        procs[i] = (wid, np_, cfg, child_env)
                         alive += 1
+
+            if shutdown_event.is_set():
+                break
 
             # Aggregate local worker status files & post heartbeat
             tot_done, tot_fail, tot_hrs, tot_spd = 0, 0, 0.0, 0.0
             cur_eps = []
             prev_b64 = ""
             last_err_str = ""
-            for wid, _, _ in procs:
+            for wid, _, _, _ in procs:
                 st_f = out_root / "status" / f"{args.pc_id}_w{wid}.json"
                 if st_f.exists():
                     try:
@@ -1752,13 +1815,21 @@ def main() -> None:
             uploaded_local = sum(1 for p in (out_root / "ready_to_copy").glob("*_v3/UPLOADED.ok")) if (out_root / "ready_to_copy").exists() else 0
             uploaded_packs = uploaded_local + int(upload_state.get("uploaded_deleted", 0))
             pending_uploads = max(0, len(ready_packs) - uploaded_local) if upload_target else 0
-            sys_m = metrics_sampler.sample(has_gpu=(hw["vram_mb"] > 0))
+            sys_m = metrics_sampler.sample(
+                gpus=raw_gpus,
+                has_gpu=(hw["vram_mb"] > 0 or hw.get("gpu_count", 0) > 0),
+            )
             hb = {
                 "pc_id": args.pc_id,
                 "pc_label": args.pc_label.strip(),
                 "lan_ip": lan_ip,
                 "lan_ips": lan_ips,
+                "os_name": hw.get("os_name", ""),
                 "gpu_name": hw["gpu_name"],
+                "gpu_vendor": hw.get("gpu_vendor", ""),
+                "gpu_count": hw.get("gpu_count", 0),
+                "gl_backend": hw.get("gl_backend", ""),
+                "encoder_summary": actual_encoder_summary,
                 "cpu_name": hw.get("cpu_name", ""),
                 "cpu_threads": hw["cpu_logical"],
                 **sys_m,
@@ -1789,7 +1860,13 @@ def main() -> None:
             st_pc = out_root / f"status_{args.pc_id}.json"
             _atomic_write_text(st_pc, json.dumps({k: v for k, v in hb.items() if k != "preview_b64"}, indent=2), ignore_errors=True)
             _write_local_status_html(out_root, hb, ready_packs)
-            _send_heartbeat(args.monitor_url, hb, user=args.monitor_user, password=args.monitor_pass)
+            _send_heartbeat(
+                args.monitor_url,
+                hb,
+                user=args.monitor_user,
+                password=args.monitor_pass,
+                resolve_ip=args.monitor_resolve_ip,
+            )
 
             if alive == 0:
                 if upload_target and pending_uploads > 0:
@@ -1797,19 +1874,30 @@ def main() -> None:
                         drain_start_ts = time.time()
                         print(f"[UPLOAD] All workers finished; waiting for {pending_uploads} remaining pack(s) to finish uploading...", flush=True)
                     if (time.time() - drain_start_ts) <= 1800.0:
-                        time.sleep(10.0)
+                        if shutdown_event.wait(10.0):
+                            break
                         continue
                     print(f"[UPLOAD] Drain timeout (1800s) reached with {pending_uploads} pack(s) still pending; exiting.", flush=True)
                 upload_stop.set()
                 print(f"[{args.pc_id}] All workers reached target ({tot_hrs:.2f} h). Exiting cleanly.")
                 break
-            time.sleep(10.0)
+            if shutdown_event.wait(10.0):
+                break
     except KeyboardInterrupt:
-        upload_stop.set()
-        print("\nStopping workers ...")
-        for _, p, _ in procs:
-            if p.poll() is None:
-                p.terminate()
+        shutdown_event.set()
+    finally:
+        if shutdown_event.is_set():
+            upload_stop.set()
+            print("\nStopping workers ...", flush=True)
+            for _, p, _, _ in procs:
+                if p.poll() is None:
+                    p.terminate()
+            for _, p, _, _ in procs:
+                if p.poll() is None:
+                    try:
+                        p.wait(timeout=5.0)
+                    except subprocess.TimeoutExpired:
+                        p.kill()
 
 
 if __name__ == "__main__":

@@ -1,13 +1,15 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "wall-delivery-sim"
 version = "0.1.0"
 description = "Headless multi-camera simulation data generation pipeline for wall painting/grinding robots (LeRobot v3.0)"
 readme = "README.md"
-requires-python = ">=3.11,<3.12"
+requires-python = ">=3.11,<3.14"
 dependencies = [
-    "usd-core",
     "mujoco",
-    "sapien",
     "numpy",
     "scipy",
     "pillow",
@@ -17,3 +19,13 @@ dependencies = [
     "pyyaml",
     "tqdm",
 ]
+
+[project.optional-dependencies]
+usd = ["usd-core"]
+sapien = ["sapien"]
+dev = ["pytest>=8.0"]
+all = ["usd-core", "sapien", "pytest>=8.0"]
+
+[tool.setuptools]
+packages = []
+py-modules = []
