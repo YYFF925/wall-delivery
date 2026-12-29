@@ -172,3 +172,28 @@ def test_import_gl_backend_does_not_import_mujoco() -> None:
     )
     proc = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=10)
     assert proc.returncode == 0, f"stderr={proc.stderr!r} stdout={proc.stdout!r}"
+
+
+def test_gl_init_lock_and_retry_cleans_up_lock_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    lock_file = tmp_path / "status" / ".gl_init.lock"
+    calls: list[int] = []
+
+    class _FakeRenderer:
+        def __init__(self, model, height=64, width=64, max_geom=12000):
+            calls.append(1)
+            assert lock_file.exists(), "Lock file should be held during Renderer creation"
+            if len(calls) == 1:
+                raise RuntimeError("FatalError: gladLoadGL error")
+
+    class _FakeMj:
+        Renderer = _FakeRenderer
+
+    monkeypatch.setitem(sys.modules, "mujoco", _FakeMj)
+    monkeypatch.setattr(gl_backend.time, "sleep", lambda s: None)
+
+    ren = gl_backend.create_renderer_with_retry(
+        object(), height=64, width=64, max_geom=12000, max_attempts=3, lock_file=lock_file
+    )
+    assert isinstance(ren, _FakeRenderer)
+    assert len(calls) == 2
+    assert not lock_file.exists(), "Lock file must be removed after Renderer creation"

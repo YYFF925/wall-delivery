@@ -6,8 +6,10 @@ Pure standard library at module import time: NEVER import `mujoco` at top level.
 
 from __future__ import annotations
 
+import contextlib
 import inspect
 import os
+from pathlib import Path
 import subprocess
 import sys
 import time
@@ -179,14 +181,58 @@ def child_gl_env(
     return env
 
 
+@contextlib.contextmanager
+def _gl_init_lock(lock_file: Path | str | None, timeout_s: float = 25.0):
+    """Cross-process atomic lock file to serialize Windows WGL/GLFW renderer initialization."""
+    if not lock_file:
+        yield
+        return
+    lp = Path(lock_file)
+    try:
+        lp.parent.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        yield
+        return
+    fd: int | None = None
+    deadline = time.monotonic() + max(1.0, float(timeout_s))
+    while time.monotonic() < deadline:
+        try:
+            fd = os.open(str(lp), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.write(fd, str(os.getpid()).encode("ascii", errors="ignore"))
+            break
+        except FileExistsError:
+            try:
+                if (time.time() - lp.stat().st_mtime) > timeout_s:
+                    lp.unlink(missing_ok=True)
+                    continue
+            except OSError:
+                pass
+            time.sleep(0.15)
+        except OSError:
+            break
+    try:
+        yield
+    finally:
+        if fd is not None:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+            try:
+                lp.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
 def create_renderer_with_retry(
     model: Any,
     height: int,
     width: int,
     max_geom: int = 12000,
     max_attempts: int = 4,
+    lock_file: Path | str | None = None,
 ):
-    """Create a `mujoco.Renderer` with retry backoff for concurrent GL initialization."""
+    """Create a `mujoco.Renderer` with cross-process lock & retry backoff for concurrent GL init."""
     import mujoco
 
     backoffs = (2.0, 3.5, 5.0)
@@ -202,9 +248,21 @@ def create_renderer_with_retry(
     last_exc: Exception | None = None
     for attempt in range(attempts):
         try:
-            return mujoco.Renderer(model, **kwargs)
+            with _gl_init_lock(lock_file):
+                ren = mujoco.Renderer(model, **kwargs)
+                if os.name == "nt":
+                    time.sleep(0.35)
+                return ren
         except Exception as exc:
             last_exc = exc
+            msg = str(exc).lower()
+            if os.name == "nt" and any(k in msg for k in ("gladloadgl", "glcontext", "glfw")):
+                glfw_mod = sys.modules.get("glfw")
+                if glfw_mod is not None and hasattr(glfw_mod, "terminate"):
+                    try:
+                        glfw_mod.terminate()
+                    except Exception:
+                        pass
             if attempt >= attempts - 1:
                 raise
             delay = backoffs[min(attempt, len(backoffs) - 1)]

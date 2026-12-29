@@ -105,7 +105,7 @@ def _write_pack_files(pack_dir: Path, target_os: str) -> None:
         "auth_user": "kelan",
         "auth_pass": "kelan@123",
         "min_free_gb": 30.0,
-        "scan_interval_sec": 20,
+        "scan_interval_sec": 60,
         "report_interval_sec": 15,
         "monitor_url": "https://qiangmian.feiron.top",
         "monitor_user": "kelan",

@@ -324,8 +324,25 @@ def _is_all_in_one_pack(pack_root: Path, mcfg: dict) -> bool:
     return present >= 2
 
 
+def _consume_pending_robot_switch(pack_root: Path) -> str:
+    """Read and remove _updates/pending_robot_switch.json if requested by worker_daemon."""
+    sw_path = pack_root / "_updates" / "pending_robot_switch.json"
+    if not sw_path.is_file():
+        return ""
+    try:
+        obj = json.loads(sw_path.read_text(encoding="utf-8"))
+        sw_key = _ROBOT_ALIASES.get(str(obj.get("robot_choice") or "").strip().lower(), "")
+    except Exception:
+        sw_key = ""
+    finally:
+        sw_path.unlink(missing_ok=True)
+    return sw_key
+
+
 def choose_robot(pack_root: Path, cli_robot: str = "", skip_menu: bool = False) -> dict:
-    """Resolve robot choice (1/2/3) and persist into machine_config.json without touching other keys."""
+    """Resolve robot choice (1/2/3) and persist into machine_config.json without touching other keys.
+    On interactive manual launch in All-in-One mode, ALWAYS wait for explicit user input (no auto-countdown).
+    """
     cfg_path = pack_root / "machine_config.json"
     mcfg: dict = {}
     if cfg_path.is_file():
@@ -338,7 +355,8 @@ def choose_robot(pack_root: Path, cli_robot: str = "", skip_menu: bool = False) 
 
     all_in_one = _is_all_in_one_pack(pack_root, mcfg)
     saved_key = _ROBOT_ALIASES.get(str(mcfg.get("robot_choice") or "").strip().lower(), "")
-    if not saved_key:
+    # Only infer from profile for single-robot packs; NEVER auto-infer on a fresh All-in-One pack!
+    if not saved_key and not all_in_one:
         prof = str(mcfg.get("profile") or "").lower()
         if "putty" in prof:
             saved_key = "putty"
@@ -366,8 +384,19 @@ def choose_robot(pack_root: Path, cli_robot: str = "", skip_menu: bool = False) 
             print(f"    [{spec['num']}] {spec['title']}{mark}")
         print("-" * 68)
         if saved_key:
-            ans = _read_choice_with_timeout(ROBOT_CHOICES[saved_key]["num"], timeout_s=5.0)
-            chosen_key = _ROBOT_ALIASES.get(ans, saved_key)
+            default_num = ROBOT_CHOICES[saved_key]["num"]
+            while not chosen_key:
+                try:
+                    raw = input(f"  请输入 1 / 2 / 3 切换机器人，或直接按回车继续上次选择 [{default_num}]: ").strip().lower()
+                except EOFError:
+                    chosen_key = saved_key
+                    break
+                if raw == "":
+                    chosen_key = saved_key
+                else:
+                    chosen_key = _ROBOT_ALIASES.get(raw, "")
+                    if not chosen_key:
+                        print("  输入无效，请输入 1、2、3，或直接按回车。")
         else:
             while not chosen_key:
                 try:
@@ -406,7 +435,10 @@ def main() -> None:
         else:
             print(f"[UPDATER] Skipped pending update: {info}", flush=True)
 
-    spec = choose_robot(pack_root, cli_robot=args.robot, skip_menu=args.skip_menu)
+    sw_key = _consume_pending_robot_switch(pack_root)
+    eff_cli_robot = sw_key or args.robot
+    eff_skip = bool(args.skip_menu or sw_key)
+    spec = choose_robot(pack_root, cli_robot=eff_cli_robot, skip_menu=eff_skip)
     print(f"[LAUNCHER] 已选择: [{spec['num']}] {spec['title']}  (版本 v{_read_version(pack_root)})", flush=True)
 
     daemon_py = pack_root / "scripts" / "production" / "worker_daemon.py"
@@ -459,7 +491,12 @@ def main() -> None:
             first_run = False
             continue
         if rc == EXIT_RESTART:
-            print("[LAUNCHER] Restart requested; relaunching worker_daemon ...", flush=True)
+            sw_key = _consume_pending_robot_switch(pack_root)
+            if sw_key:
+                spec = choose_robot(pack_root, cli_robot=sw_key, skip_menu=True)
+                print(f"[LAUNCHER] Remote robot switch -> [{spec['num']}] {spec['title']}", flush=True)
+            else:
+                print("[LAUNCHER] Restart requested; relaunching worker_daemon ...", flush=True)
             first_run = False
             continue
         raise SystemExit(rc)

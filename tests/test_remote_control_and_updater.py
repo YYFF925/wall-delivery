@@ -458,3 +458,139 @@ def test_vps_pack_is_self_contained_with_embedded_update_bundle() -> None:
         assert "updates/bundle.zip" in inst_txt
         assert "\r\n" not in inst_txt
 
+
+def test_monitor_distinguishes_new_and_legacy_nodes_and_hides_ctrl_btn(tmp_path: Path) -> None:
+    import monitor_server
+
+    old_upd = monitor_server._UPDATES_DIR
+    upd_dir = tmp_path / "updates"
+    upd_dir.mkdir(parents=True)
+    (upd_dir / "bundle.zip").write_bytes(b"PK")
+    (upd_dir / "manifest.json").write_text(json.dumps({"version": "2026.12.29.2", "sha256": "a" * 64}), encoding="utf-8")
+    monitor_server._UPDATES_DIR = upd_dir
+
+    now = time.time()
+    latest_node = {
+        "pc_id": "PC-LATEST-119",
+        "ts": now,
+        "code_version": "2026.12.29.2",
+        "control_revision": 1,
+        "can_self_update": True,
+        "gpu_name": "RTX 2080 Ti",
+        "workers": 7,
+        "hours_mode": "sim_1x",
+        "num_cameras": 3,
+        "ready_packs": 3,
+        "upload_target": "",
+    }
+    outdated_node = {
+        "pc_id": "PC-OUTDATED-22",
+        "ts": now,
+        "code_version": "2026.12.29.1",
+        "control_revision": 1,
+        "can_self_update": True,
+        "gpu_name": "RTX 2060",
+        "workers": 3,
+        "hours_mode": "sim_1x",
+        "num_cameras": 3,
+        "ready_packs": 3,
+        "upload_target": "",
+    }
+    legacy_node = {
+        "pc_id": "PC-OLD-230",
+        "ts": now,
+        "gpu_name": "RTX 2080 Ti",
+        "workers": 7,
+        "hours_mode": "sim_1x",
+        "num_cameras": 3,
+    }
+    with monitor_server._LOCK:
+        monitor_server._NODES.clear()
+        monitor_server._NODES["PC-LATEST-119"] = latest_node
+        monitor_server._NODES["PC-OUTDATED-22"] = outdated_node
+        monitor_server._NODES["PC-OLD-230"] = legacy_node
+    try:
+        html_txt = monitor_server._render_dashboard_html(live_mode=False).decode("utf-8")
+        latest_row = html_txt.split("PC-LATEST-119", 1)[1].split("</tr>", 1)[0]
+        outdated_row = html_txt.split("PC-OUTDATED-22", 1)[1].split("</tr>", 1)[0]
+        old_row = html_txt.split("PC-OLD-230", 1)[1].split("</tr>", 1)[0]
+
+        # Latest controllable node: NO badge, HAS 控制 button, shows 未配置上传
+        assert "openNodeCtrl" in latest_row
+        assert ">新版" not in latest_row
+        assert ">待更新<" not in latest_row
+        assert ">旧版<" not in latest_row
+        assert "未配置上传" in latest_row
+
+        # Outdated controllable node: HAS 待更新 badge & 控制 button
+        assert "openNodeCtrl" in outdated_row
+        assert ">待更新<" in outdated_row
+        assert ">新版" not in outdated_row
+
+        # Legacy node: HAS 旧版 badge & NO 控制 button
+        assert "openNodeCtrl" not in old_row
+        assert ">旧版<" in old_row
+    finally:
+        monitor_server._UPDATES_DIR = old_upd
+        with monitor_server._LOCK:
+            monitor_server._NODES.clear()
+
+
+def test_launcher_waits_for_explicit_choice_and_switches_robot(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import worker_launcher
+
+    cfg_path = tmp_path / "machine_config.json"
+    cfg_path.write_text(
+        json.dumps(
+            {
+                "all_in_one": True,
+                "robot_choice": "",
+                "profile": "configs/robots/p320_max_spray.yaml",
+                "approved_stations": "configs/approved_stations_3m2.json",
+            }
+        ),
+        encoding="utf-8",
+    )
+    # Simulate interactive TTY where user types "3" (putty) on fresh All-in-One pack
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
+    inputs = iter(["invalid", "3"])
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(inputs))
+    spec = worker_launcher.choose_robot(tmp_path, cli_robot="", skip_menu=False)
+    assert spec["key"] == "putty"
+    saved = json.loads(cfg_path.read_text(encoding="utf-8"))
+    assert saved["robot_choice"] == "putty"
+    assert saved["out_dir"] == "output_data/putty"
+
+    # Pressing Enter on subsequent launch keeps saved "putty"
+    monkeypatch.setattr("builtins.input", lambda prompt="": "")
+    spec2 = worker_launcher.choose_robot(tmp_path, cli_robot="", skip_menu=False)
+    assert spec2["key"] == "putty"
+
+    # Pending remote robot switch file is consumed & deleted atomically
+    sw_file = tmp_path / "_updates" / "pending_robot_switch.json"
+    sw_file.parent.mkdir(parents=True, exist_ok=True)
+    sw_file.write_text(json.dumps({"robot_choice": "sander"}), encoding="utf-8")
+    assert worker_launcher._consume_pending_robot_switch(tmp_path) == "sander"
+    assert not sw_file.exists()
+    assert worker_launcher._consume_pending_robot_switch(tmp_path) == ""
+
+
+def test_monitor_robot_choice_override_and_reset() -> None:
+    import monitor_server
+
+    with monitor_server._LOCK:
+        monitor_server._CONTROL.clear()
+        monitor_server._CONTROL.update(monitor_server._default_control())
+        monitor_server._CONTROL["global"].update(monitor_server._sanitize_control_patch({"robot_choice": "sander"}))
+        monitor_server._CONTROL["nodes"]["PC-A"] = monitor_server._sanitize_control_patch({"robot_choice": "spray"}, allow_none=True)
+    try:
+        assert monitor_server._effective_control_for_node("PC-A")["robot_choice"] == "spray"
+        assert monitor_server._effective_control_for_node("PC-B")["robot_choice"] == "sander"
+        with monitor_server._LOCK:
+            monitor_server._CONTROL["nodes"].pop("PC-A", None)
+        assert monitor_server._effective_control_for_node("PC-A")["robot_choice"] == "sander"
+    finally:
+        with monitor_server._LOCK:
+            monitor_server._CONTROL.clear()
+            monitor_server._CONTROL.update(monitor_server._default_control())
+

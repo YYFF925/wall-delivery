@@ -836,14 +836,16 @@ def _create_renderer_with_retry(
     width: int,
     max_geom: int = 12000,
     max_attempts: int = 4,
+    lock_file: Path | str | None = None,
 ) -> mujoco.Renderer:
-    """Create MuJoCo offscreen renderer with backoff retries via gl_backend."""
+    """Create MuJoCo offscreen renderer with cross-process lock & backoff retries via gl_backend."""
     return gl_backend.create_renderer_with_retry(
         model,
         height=height,
         width=width,
         max_geom=max_geom,
         max_attempts=max_attempts,
+        lock_file=lock_file,
     )
 
 
@@ -899,7 +901,14 @@ def run_single_episode(
         paint_wall = DynamicPaintWall3D(model, wall.width_m, float(profile["wall_height"]), float(plan["sweep_speed"]), seed=plan["seed"])
     else:
         paint_wall = DynamicSurfaceWall3D(model, wall.width_m, float(profile["wall_height"]), float(plan["sweep_speed"]), seed=plan["seed"], process_mode=pmode)
-    renderer = _create_renderer_with_retry(model, height=h, width=w, max_geom=12000, max_attempts=4)
+    renderer = _create_renderer_with_retry(
+        model,
+        height=h,
+        width=w,
+        max_geom=12000,
+        max_attempts=4,
+        lock_file=out_root / "status" / ".gl_init.lock",
+    )
     gl_backend.make_context_current(renderer)
     paint_wall.upload_if_dirty(renderer._mjr_context)
 
@@ -1767,6 +1776,9 @@ def _worker_entry(args_dict: dict) -> None:
         if ctrl_cmd.get("pending_update"):
             _write_st("UPDATE_DRAINED", "-", done_cnt, fail_cnt, cam_hrs, 0.0)
             break
+        if ctrl_cmd.get("pending_switch"):
+            _write_st("SWITCH_DRAINED", "-", done_cnt, fail_cnt, cam_hrs, 0.0)
+            break
         ctrl_mode = str(ctrl_cmd.get("run_mode") or "produce_and_upload")
         if ctrl_mode == "upload_only":
             _write_st("UPLOAD_ONLY", "-", done_cnt, fail_cnt, cam_hrs, 0.0)
@@ -1841,7 +1853,12 @@ def _worker_entry(args_dict: dict) -> None:
             print(f"[{pc_id} W{wid}] DONE {ep_name} ({st_wall.station_id}) | {res['cam_fps']} cam-fps | self={res['min_self_mm']}mm wall={res['min_wall_mm']}mm | total={cam_hrs:.3f}h", flush=True)
         except Exception as e:
             fail_cnt += 1
-            err_msg = f"[{time.strftime('%H:%M:%S')} {ep_name}] {type(e).__name__}: {e}"
+            raw_err = f"{type(e).__name__}: {e}"
+            is_gl_err = ("gladloadgl" in raw_err.lower()) or ("glcontext" in raw_err.lower())
+            if is_gl_err:
+                err_msg = f"[{time.strftime('%H:%M:%S')} {ep_name}] gladLoadGL error（Windows 远程桌面断开或锁屏会丢失显卡上下文，请用向日葵/ToDesk 或 tscon 切回本地桌面）"
+            else:
+                err_msg = f"[{time.strftime('%H:%M:%S')} {ep_name}] {raw_err}"
             print(f"[{pc_id} W{wid}] FAIL {ep_name}: {err_msg}", flush=True)
             try:
                 err_log = out_root / "worker_errors.log"
@@ -1851,6 +1868,10 @@ def _worker_entry(args_dict: dict) -> None:
             except OSError:
                 pass
             _write_st("RETRYING", ep_name, done_cnt, fail_cnt, cam_hrs, 0.0, last_err=err_msg[:220])
+            if is_gl_err:
+                # Exit child with rc=2 so supervisor respawns a FRESH process with clean WGL/GLFW state!
+                time.sleep(10.0)
+                raise SystemExit(2)
             time.sleep(1.0)
         idx += slot_stride
 
@@ -2129,6 +2150,7 @@ def main() -> None:
     daemon_start_ts = time.time()
     shutdown_event = threading.Event()
     EXIT_APPLY_UPDATE = 75
+    EXIT_RESTART = 76
     SLOT_STRIDE = 16
     code_version = _read_code_version()
     can_self_update = (os.environ.get("KELAN_LAUNCHER") == "1")
@@ -2136,11 +2158,34 @@ def main() -> None:
     control_cmd_file = out_root / "status" / "control_cmd.json"
     control_cmd_file.parent.mkdir(parents=True, exist_ok=True)
 
+    r_blob = f"{profile.get('robot_type', '')} {profile.get('robot_id', '')}".lower()
+    if "putty" in r_blob:
+        cur_robot_key = "putty"
+    elif "sand" in r_blob:
+        cur_robot_key = "sander"
+    else:
+        cur_robot_key = "spray"
+    is_all_in_one = bool(
+        mcfg.get("all_in_one")
+        or sum(
+            1
+            for rel in (
+                "assets/robots/P320_Max_mjcf",
+                "assets/robots/Robot_01_TripleDisc_mjcf",
+                "assets/robots/Robot_03_DualBlade_mjcf",
+            )
+            if (pack_root / rel).is_dir()
+        )
+        >= 2
+    )
+
     run_mode = "produce_and_upload"
     desired_workers = max(1, min(SLOT_STRIDE, n_workers))
     apply_mode = "graceful"
     control_rev = 0
     pending_update = False
+    pending_robot_switch = ""
+    switch_apply_mode = "graceful"
     update_apply_mode = "graceful"
     update_state = ""
     update_lock = threading.Lock()
@@ -2151,6 +2196,7 @@ def main() -> None:
             "run_mode": run_mode,
             "target_workers": desired_workers if run_mode == "produce_and_upload" else 0,
             "pending_update": pending_update,
+            "pending_switch": bool(pending_robot_switch),
             "target_reached": target_reached,
             "revision": control_rev,
             "updated_ts": time.time(),
@@ -2328,8 +2374,8 @@ def main() -> None:
             _write_control_cmd(target_reached=target_reached)
 
             # Reap exited workers cleanly
-            stopped_states = {"SCALED_DOWN", "UPLOAD_ONLY", "PAUSED", "UPDATE_DRAINED", "TARGET_REACHED"}
-            effective_desired = 0 if (pending_update or run_mode != "produce_and_upload" or target_reached) else desired_workers
+            stopped_states = {"SCALED_DOWN", "UPLOAD_ONLY", "PAUSED", "UPDATE_DRAINED", "SWITCH_DRAINED", "TARGET_REACHED"}
+            effective_desired = 0 if (pending_update or pending_robot_switch or run_mode != "produce_and_upload" or target_reached) else desired_workers
             for wid in list(procs.keys()):
                 p, cfg, child_env = procs[wid]
                 rc = p.poll()
@@ -2347,8 +2393,9 @@ def main() -> None:
                     procs.pop(wid, None)
                     print(f"[SUPERVISOR] Worker {wid} exited cleanly ({w_st or f'rc={rc}'}).", flush=True)
                 else:
-                    print(f"[SUPERVISOR] Worker {wid} exited rc={rc}; restarting in 2s ...", flush=True)
-                    if shutdown_event.wait(2.0):
+                    delay_s = 8.0 if rc == 2 else 2.0
+                    print(f"[SUPERVISOR] Worker {wid} exited rc={rc}; restarting in {delay_s:.0f}s ...", flush=True)
+                    if shutdown_event.wait(delay_s):
                         break
                     np_ = subprocess.Popen(
                         [sys.executable, str(Path(__file__).resolve()), "--_child-config", json.dumps(cfg)],
@@ -2360,7 +2407,7 @@ def main() -> None:
                 break
 
             # Immediate stop/scale-down when explicitly requested by monitor
-            if pending_update and update_apply_mode == "immediate" and procs:
+            if ((pending_update and update_apply_mode == "immediate") or (pending_robot_switch and switch_apply_mode == "immediate")) and procs:
                 for wid in list(procs.keys()):
                     _stop_worker_proc(wid)
                 _clean_incomplete_tmp_dirs()
@@ -2410,6 +2457,8 @@ def main() -> None:
 
             if pending_update:
                 current_txt = f"更新准备中：{update_state}（等待 {len(procs)} 路完成收尾）"
+            elif pending_robot_switch:
+                current_txt = f"正在切换机型 -> {pending_robot_switch}（等待 {len(procs)} 路完成收尾）"
             elif run_mode == "upload_only":
                 current_txt = f"仅上传模式（停产收尾中：{len(procs)} 路）" if procs else "仅上传模式（已停产，专注上传）"
             elif run_mode == "paused":
@@ -2451,6 +2500,8 @@ def main() -> None:
                 "robot_type": profile["robot_type"],
                 "robot_id": profile.get("robot_id", ""),
                 "robot_name": profile.get("robot_name", ""),
+                "robot_choice": cur_robot_key,
+                "all_in_one": is_all_in_one,
                 "workers": len(procs),
                 "active_workers": len(procs),
                 "desired_workers": desired_workers,
@@ -2572,6 +2623,21 @@ def main() -> None:
                         _save_upload_stats()
                         print(f"[PURGE] {persisted_up_stats['last_purge_result']} (nonce={n_str})", flush=True)
 
+                # Check remote robot switch request (All-in-One launcher only)
+                des_robot = str(ctrl.get("robot_choice") or "keep").strip().lower()
+                if des_robot in ("spray", "sander", "putty") and des_robot != cur_robot_key:
+                    if can_self_update and is_all_in_one:
+                        if pending_robot_switch != des_robot:
+                            pending_robot_switch = des_robot
+                            switch_apply_mode = new_apply
+                            _write_control_cmd(target_reached=target_reached)
+                            print(f"[CONTROL] Remote robot switch requested: {cur_robot_key} -> {des_robot} (apply={switch_apply_mode})", flush=True)
+                    else:
+                        update_state = f"切机型需三合一包（当前 {cur_robot_key} -> {des_robot}）"
+                elif des_robot in ("keep", cur_robot_key) and pending_robot_switch:
+                    pending_robot_switch = ""
+                    _write_control_cmd(target_reached=target_reached)
+
                 # Check remote update push (only when running under worker_launcher.py)
                 des_ver = str(ctrl.get("desired_version") or "").strip()
                 update_apply_mode = "immediate" if str(ctrl.get("update_apply_mode") or "graceful") == "immediate" else "graceful"
@@ -2592,8 +2658,19 @@ def main() -> None:
                 exit_code = EXIT_APPLY_UPDATE
                 break
 
+            # Execute remote robot switch once ALL workers are drained and uploader is idle
+            if pending_robot_switch and (not pending_update) and len(procs) == 0 and upload_state.get("status") != "uploading":
+                sw_file = pack_root / "_updates" / "pending_robot_switch.json"
+                _atomic_write_text(sw_file, json.dumps({"robot_choice": pending_robot_switch, "ts": time.time()}), ignore_errors=False)
+                print(f"[CONTROL] All workers drained & upload idle. Switching robot -> {pending_robot_switch} (exit 76) ...", flush=True)
+                upload_stop.set()
+                upload_wake.set()
+                ut.join(timeout=3.0)
+                exit_code = EXIT_RESTART
+                break
+
             # Exit only when truly target-reached, in normal produce mode, with NO pending uploads
-            if target_reached and run_mode == "produce_and_upload" and len(procs) == 0 and not pending_update:
+            if target_reached and run_mode == "produce_and_upload" and len(procs) == 0 and not pending_update and not pending_robot_switch:
                 if not eff_upload_target or pending_uploads == 0:
                     upload_stop.set()
                     upload_wake.set()

@@ -37,6 +37,7 @@ import socket
 import subprocess
 import threading
 import time
+import traceback
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -361,47 +362,70 @@ def _detect_num_cameras(pack_dir: Path, info: dict, ready: dict, ep_meta: dict) 
     return 3 if ep_meta.get("hours_mode") == "sim_1x" else 6
 
 
-def _parse_pack_entry(pack_dir: Path, rel_path: str, rel_parts: tuple[str, ...], robot_folders: dict[str, str], mtime_ns: int) -> dict:
+def _parse_pack_entry(
+    pack_dir: Path,
+    rel_path: str,
+    rel_parts: tuple[str, ...],
+    robot_folders: dict[str, str],
+    mtime_ns: int,
+    measure_size: bool = False,
+) -> dict:
     ready_f = pack_dir / "READY.ok"
     info_f = pack_dir / "meta" / "info.json"
     ep_meta_f = pack_dir / "episode_meta.json"
 
     ready = _safe_read_json(ready_f) if ready_f.is_file() else {}
-    info = _safe_read_json(info_f) if info_f.is_file() else {}
-    ep_meta = _safe_read_json(ep_meta_f) if ep_meta_f.is_file() else {}
-
-    fps = float(info.get("fps") or ready.get("fps") or ep_meta.get("fps") or 30.0)
-    if fps <= 0:
-        fps = 30.0
-    num_frames = int(info.get("total_frames") or ready.get("num_frames") or ep_meta.get("num_frames") or 0)
-    num_cameras = _detect_num_cameras(pack_dir, info, ready, ep_meta)
-    episodes = max(1, int(info.get("total_episodes") or 1))
-
-    # True 1x single-video duration (NEVER treat legacy camera_hours directly as 1x!)
-    if num_frames > 0:
+    # Fast path for modern *_v3 packs: READY.ok already has every field we need (1 file open vs 16 on USB HDD!)
+    r_nf = int(ready.get("num_frames") or 0)
+    r_fps = float(ready.get("fps") or 0.0)
+    r_nc = int(ready.get("num_cameras") or 0)
+    r_sha = str(ready.get("state_sha256") or "").strip()
+    if r_nf > 0 and r_fps > 0 and r_nc > 0 and r_sha:
+        info = {}
+        ep_meta = {}
+        fps = r_fps
+        num_frames = r_nf
+        num_cameras = r_nc
+        episodes = 1
         dur_sec = num_frames / fps
-    elif ready.get("duration_sec") is not None:
-        dur_sec = float(ready["duration_sec"])
-    elif ep_meta.get("duration_sec") is not None:
-        dur_sec = float(ep_meta["duration_sec"])
-    elif ep_meta.get("sim_hours") is not None:
-        dur_sec = float(ep_meta["sim_hours"]) * 3600.0
-    elif ready.get("duration_hours") is not None:
-        dur_sec = float(ready["duration_hours"]) * 3600.0
-    elif ep_meta.get("duration_hours") is not None:
-        dur_sec = float(ep_meta["duration_hours"]) * 3600.0
-    elif ep_meta.get("camera_hours") is not None:
-        if ep_meta.get("hours_mode") == "sim_1x":
-            dur_sec = float(ep_meta["camera_hours"]) * 3600.0
-        else:
-            dur_sec = float(ep_meta["camera_hours"]) * 3600.0 / max(1, num_cameras)
+        sha = r_sha
+        station_id = str(ready.get("station_id") or "-").strip()
     else:
-        dur_sec = 0.0
+        info = _safe_read_json(info_f) if info_f.is_file() else {}
+        ep_meta = _safe_read_json(ep_meta_f) if ep_meta_f.is_file() else {}
+        fps = float(info.get("fps") or ready.get("fps") or ep_meta.get("fps") or 30.0)
+        if fps <= 0:
+            fps = 30.0
+        num_frames = int(info.get("total_frames") or ready.get("num_frames") or ep_meta.get("num_frames") or 0)
+        num_cameras = _detect_num_cameras(pack_dir, info, ready, ep_meta)
+        episodes = max(1, int(info.get("total_episodes") or 1))
 
-    sha = str(ready.get("state_sha256") or ep_meta.get("state_sha256") or "").strip()
-    station_id = str(ready.get("station_id") or ep_meta.get("station_id") or "-").strip()
+        # True 1x single-video duration (NEVER treat legacy camera_hours directly as 1x!)
+        if num_frames > 0:
+            dur_sec = num_frames / fps
+        elif ready.get("duration_sec") is not None:
+            dur_sec = float(ready["duration_sec"])
+        elif ep_meta.get("duration_sec") is not None:
+            dur_sec = float(ep_meta["duration_sec"])
+        elif ep_meta.get("sim_hours") is not None:
+            dur_sec = float(ep_meta["sim_hours"]) * 3600.0
+        elif ready.get("duration_hours") is not None:
+            dur_sec = float(ready["duration_hours"]) * 3600.0
+        elif ep_meta.get("duration_hours") is not None:
+            dur_sec = float(ep_meta["duration_hours"]) * 3600.0
+        elif ep_meta.get("camera_hours") is not None:
+            if ep_meta.get("hours_mode") == "sim_1x":
+                dur_sec = float(ep_meta["camera_hours"]) * 3600.0
+            else:
+                dur_sec = float(ep_meta["camera_hours"]) * 3600.0 / max(1, num_cameras)
+        else:
+            dur_sec = 0.0
+
+        sha = str(ready.get("state_sha256") or ep_meta.get("state_sha256") or "").strip()
+        station_id = str(ready.get("station_id") or ep_meta.get("station_id") or "-").strip()
+
     robot_key = _detect_robot_key(rel_parts, robot_folders, ready, ep_meta, pack_dir.name)
-    size_bytes = _dir_size_bytes(pack_dir)
+    size_bytes = _dir_size_bytes(pack_dir) if measure_size else 0
     if ready_f.is_file():
         layout = "ready_v3"
         try:
@@ -469,24 +493,49 @@ class StorageScanner:
             "putty_spray": str(rf.get("putty_spray") or _DEFAULT_ROBOT_FOLDERS["putty_spray"]),
         }
         self.cache_path = cache_path
+        self.drive_cache_path = self.root_dir / "_hub_scan_cache.json"
         self._lock = threading.Lock()
         self._cache: dict[str, dict] = {}
         self._last_summary: dict = self._empty_summary(disk_online=False, disk_error="尚未完成首次扫描")
         self._load_cache()
+        if self._cache:
+            try:
+                f_gb, t_gb = 0.0, 0.0
+                if self.root_dir.is_dir():
+                    try:
+                        du = shutil.disk_usage(self.root_dir)
+                        f_gb = du.free / (1024 ** 3)
+                        t_gb = du.total / (1024 ** 3)
+                    except OSError:
+                        pass
+                self._last_summary = self._summarize_entries(list(self._cache.values()), f_gb, t_gb, 0)
+            except Exception:
+                pass
 
     def _load_cache(self) -> None:
-        if not self.cache_path.is_file():
-            return
-        data = _safe_read_json(self.cache_path)
-        entries = data.get("entries")
-        if isinstance(entries, dict):
-            self._cache = entries
+        # Prefer the cache with the MOST entries between local folder & on-drive _hub_scan_cache.json
+        best_entries: dict[str, dict] = {}
+        for cp in (self.cache_path, self.drive_cache_path):
+            if not cp.is_file():
+                continue
+            data = _safe_read_json(cp)
+            entries = data.get("entries")
+            if isinstance(entries, dict) and len(entries) > len(best_entries):
+                best_entries = entries
+        if best_entries:
+            self._cache = best_entries
+            print(f"[CACHE] Loaded {len(best_entries)} cached pack entries.", flush=True)
 
     def _save_cache(self) -> None:
-        try:
-            _atomic_write_json(self.cache_path, {"version": 1, "root_dir": str(self.root_dir), "entries": self._cache})
-        except Exception:
-            pass
+        with self._lock:
+            payload = {"version": 1, "root_dir": str(self.root_dir), "entries": dict(self._cache)}
+        for cp in (self.cache_path, self.drive_cache_path):
+            try:
+                if cp == self.drive_cache_path and not self.root_dir.is_dir():
+                    continue
+                _atomic_write_json(cp, payload)
+            except Exception:
+                pass
 
     def _empty_summary(self, disk_online: bool, disk_error: str = "") -> dict:
         by_robot = {
@@ -528,78 +577,11 @@ class StorageScanner:
         with self._lock:
             return json.loads(json.dumps(self._last_summary))
 
-    def scan_once(self) -> dict:
-        t0 = time.perf_counter()
-        if not self.root_dir.exists() or not self.root_dir.is_dir():
-            with self._lock:
-                # Keep last known valid tally when external HDD is temporarily unplugged!
-                s = json.loads(json.dumps(self._last_summary))
-                s["disk_online"] = False
-                s["disk_error"] = f"目录不存在或存储盘未挂载: {self.root_dir}"
-                s["scanned_ts"] = time.time()
-                self._last_summary = s
-                return json.loads(json.dumps(s))
-
-        # Ensure expected robot folders exist? No, don't mutate unexpected drive roots during read-only scan.
-        try:
-            du = shutil.disk_usage(self.root_dir)
-            free_gb = du.free / (1024 ** 3)
-            total_gb = du.total / (1024 ** 3)
-        except OSError as e:
-            with self._lock:
-                s = json.loads(json.dumps(self._last_summary))
-                s["disk_online"] = False
-                s["disk_error"] = f"磁盘读取异常: {e}"
-                s["scanned_ts"] = time.time()
-                self._last_summary = s
-                return json.loads(json.dumps(s))
-
-        new_cache: dict[str, dict] = {}
-        found_entries: list[dict] = []
-        cache_dirty = False
-
-        for dirpath, dirnames, filenames in os.walk(self.root_dir):
-            # Prune staging/temp/system dirs in place
-            dirnames[:] = sorted(
-                d for d in dirnames
-                if d not in _SKIP_DIR_NAMES
-                and not d.startswith("_stage_")
-                and not d.endswith("_tmp")
-            )
-            cur = Path(dirpath)
-            if cur == self.root_dir:
-                continue
-            fn_set = set(filenames)
-            has_ready = "READY.ok" in fn_set
-            has_ep_meta = "episode_meta.json" in fn_set
-            has_info = ("meta" in dirnames) and (cur / "meta" / "info.json").is_file()
-            is_pack = has_ready or has_info or (has_ep_meta and (cur / "videos").is_dir())
-            if not is_pack:
-                continue
-
-            # Prune descent inside matched pack folder (fast on USB HDD!)
-            dirnames[:] = []
-            rel_p = cur.relative_to(self.root_dir)
-            rel_str = rel_p.as_posix()
-            sig = _meta_signature_ns(cur)
-            cached = self._cache.get(rel_str)
-            if cached and int(cached.get("meta_mtime_ns", -1)) == sig and cached.get("version_tag") == 2:
-                entry = cached
-            else:
-                entry = _parse_pack_entry(cur, rel_str, rel_p.parts, self.robot_folders, sig)
-                entry["version_tag"] = 2
-                cache_dirty = True
-            new_cache[rel_str] = entry
-            found_entries.append(entry)
-
-        if len(new_cache) != len(self._cache):
-            cache_dirty = True
-
+    def _summarize_entries(self, found_entries: list[dict], free_gb: float, total_gb: float, dt_ms: int) -> dict:
         # Deduplicate single-episode packs by non-empty state_sha256
         seen_sha: set[str] = set()
         unique_entries: list[dict] = []
         dup_skipped = 0
-        # Sort by mtime ascending so the earliest copy wins deduplication
         for e in sorted(found_entries, key=lambda x: (float(x.get("pack_mtime", 0)), str(x.get("rel_path", "")))):
             sha = str(e.get("state_sha256") or "")
             if int(e.get("episodes", 1)) == 1 and sha:
@@ -699,8 +681,7 @@ class StorageScanner:
             for e in recent
         ]
 
-        dt_ms = int(round((time.perf_counter() - t0) * 1000.0))
-        summary = {
+        return {
             "hub_id": self.hub_id,
             "root_dir": str(self.root_dir),
             "disk_online": True,
@@ -720,6 +701,130 @@ class StorageScanner:
             "by_robot": by_robot,
             "recent_packs": recent_out,
         }
+
+    def register_pack_fast(self, pack_dir: Path) -> bool:
+        """O(1) incremental registration right after /api/commit/ (avoids 14s USB HDD full scan)."""
+        try:
+            rel_p = pack_dir.relative_to(self.root_dir)
+            rel_str = rel_p.as_posix()
+            sig = _meta_signature_ns(pack_dir)
+            entry = _parse_pack_entry(pack_dir, rel_str, rel_p.parts, self.robot_folders, sig)
+            entry["version_tag"] = 2
+            with self._lock:
+                self._cache[rel_str] = entry
+                prev_free = float(self._last_summary.get("free_disk_gb") or 0.0)
+                prev_tot = float(self._last_summary.get("total_disk_gb") or 0.0)
+                entries_list = list(self._cache.values())
+                self._last_summary = self._summarize_entries(entries_list, prev_free, prev_tot, 1)
+            return True
+        except Exception as exc:
+            print(f"[FAST_REG_ERR] {pack_dir.name}: {type(exc).__name__}: {exc}", flush=True)
+            return False
+
+    def scan_once(self) -> dict:
+        t0 = time.perf_counter()
+        if not self.root_dir.exists() or not self.root_dir.is_dir():
+            with self._lock:
+                # Keep last known valid tally when external HDD is temporarily unplugged!
+                s = json.loads(json.dumps(self._last_summary))
+                s["disk_online"] = False
+                s["disk_error"] = f"目录不存在或存储盘未挂载: {self.root_dir}"
+                s["scanned_ts"] = time.time()
+                self._last_summary = s
+                return json.loads(json.dumps(s))
+
+        try:
+            du = shutil.disk_usage(self.root_dir)
+            free_gb = du.free / (1024 ** 3)
+            total_gb = du.total / (1024 ** 3)
+        except OSError as e:
+            with self._lock:
+                s = json.loads(json.dumps(self._last_summary))
+                s["disk_online"] = False
+                s["disk_error"] = f"磁盘读取异常: {e}"
+                s["scanned_ts"] = time.time()
+                self._last_summary = s
+                return json.loads(json.dumps(s))
+
+        new_cache: dict[str, dict] = {}
+        found_entries: list[dict] = []
+        cache_dirty = False
+        newly_parsed = 0
+        with self._lock:
+            prev_cache = dict(self._cache)
+
+        def _walk_dir(dir_path: Path) -> None:
+            nonlocal cache_dirty, newly_parsed
+            try:
+                with os.scandir(dir_path) as it:
+                    entries = sorted(it, key=lambda e: e.name)
+            except OSError as exc:
+                print(f"[SCAN_SKIP] {dir_path}: {type(exc).__name__}: {exc}", flush=True)
+                return
+            for de in entries:
+                name = de.name
+                if name in _SKIP_DIR_NAMES or name.startswith(("_stage_", "_hub_scan_cache")) or name.endswith("_tmp"):
+                    continue
+                try:
+                    if not de.is_dir(follow_symlinks=False):
+                        continue
+                except OSError:
+                    continue
+                cur = Path(de.path)
+                rel_p = cur.relative_to(self.root_dir)
+                rel_str = rel_p.as_posix()
+                cached = prev_cache.get(rel_str)
+                # ZERO-SEEK FAST PATH: immutable ready_v3 pack already in cache -> no stat/open inside dir!
+                if (
+                    cached
+                    and cached.get("version_tag") == 2
+                    and cached.get("layout") == "ready_v3"
+                    and int(cached.get("num_frames") or 0) > 0
+                ):
+                    new_cache[rel_str] = cached
+                    found_entries.append(cached)
+                    continue
+
+                is_pack = (
+                    (cur / "READY.ok").is_file()
+                    or (cur / "meta" / "info.json").is_file()
+                    or ((cur / "episode_meta.json").is_file() and (cur / "videos").is_dir())
+                )
+                if not is_pack:
+                    _walk_dir(cur)
+                    continue
+
+                sig = _meta_signature_ns(cur)
+                if cached and int(cached.get("meta_mtime_ns", -1)) == sig and cached.get("version_tag") == 2:
+                    entry = cached
+                else:
+                    try:
+                        entry = _parse_pack_entry(cur, rel_str, rel_p.parts, self.robot_folders, sig, measure_size=False)
+                        entry["version_tag"] = 2
+                        cache_dirty = True
+                        newly_parsed += 1
+                        if newly_parsed % 200 == 0:
+                            el = time.perf_counter() - t0
+                            print(f"[SCAN] progress: {len(found_entries) + 1} packs ({newly_parsed} new, {el:.1f}s)...", flush=True)
+                            with self._lock:
+                                self._cache[rel_str] = entry
+                            self._save_cache()
+                    except Exception as exc:
+                        print(f"[SCAN_SKIP] {rel_str}: {type(exc).__name__}: {exc}", flush=True)
+                        if cached:
+                            entry = cached
+                        else:
+                            continue
+                new_cache[rel_str] = entry
+                found_entries.append(entry)
+
+        _walk_dir(self.root_dir)
+
+        if len(new_cache) != len(self._cache):
+            cache_dirty = True
+
+        dt_ms = int(round((time.perf_counter() - t0) * 1000.0))
+        summary = self._summarize_entries(found_entries, free_gb, total_gb, dt_ms)
         with self._lock:
             self._cache = new_cache
             self._last_summary = summary
@@ -738,12 +843,16 @@ class HubState:
         self.auth_pass = str(cfg.get("auth_pass") or "kelan@123")
         self.port = int(cfg.get("listen_port") or 8766)
         self.min_free_gb = float(cfg.get("min_free_gb") or 30.0)
-        self.scan_interval = max(5.0, float(cfg.get("scan_interval_sec") or 20.0))
+        self.scan_interval = max(30.0, float(cfg.get("scan_interval_sec") or 60.0))
         self.report_interval = max(5.0, float(cfg.get("report_interval_sec") or 15.0))
         self.last_report_ts = 0.0
         self.last_report_ok = False
         self.last_report_error = ""
         self.rescan_event = threading.Event()
+        self.report_event = threading.Event()
+        self.initial_scan_done = threading.Event()
+        if len(scanner._cache) > 0:
+            self.initial_scan_done.set()
         self.upload_lock = threading.Lock()
 
     def target_dir_for_pack(self, pack_name: str) -> Path:
@@ -1126,26 +1235,55 @@ class HubHTTPHandler(BaseHTTPRequestHandler):
             final_dir.parent.mkdir(parents=True, exist_ok=True)
             _safe_commit_dir(tmp_dir, final_dir)
             print(f"[COLLECTED] {pack_name} -> {final_dir.parent.name}/ ({len(files)} files)", flush=True)
-        _HUB.rescan_event.set()
+        # O(1) incremental registration so dashboard hours update in seconds without thrashing USB HDD
+        _HUB.scanner.register_pack_fast(final_dir)
+        _HUB.report_event.set()
         self._send_json(200, {"ok": True, "pack_name": pack_name, "target_folder": final_dir.parent.name})
 
 
-def _scan_and_report_loop(hub: HubState) -> None:
+def _scan_loop(hub: HubState) -> None:
+    """Dedicated resilient disk scanner thread (never blocks VPS reporting)."""
+    last_scan = 0.0
+    while True:
+        try:
+            now = time.time()
+            if (last_scan == 0.0) or hub.rescan_event.is_set() or (now - last_scan >= hub.scan_interval):
+                hub.rescan_event.clear()
+                s = hub.scanner.scan_once()
+                last_scan = time.time()
+                if s.get("disk_online") and int(s.get("total_packs") or 0) > 0:
+                    hub.initial_scan_done.set()
+                hub.report_event.set()
+                print(
+                    f"[SCAN] online={s['disk_online']} | packs={s['total_packs']} (dup-{s['duplicates_skipped']}) "
+                    f"| 1x={s['total_hours_1x']:.3f}h | cam={s['total_hours_cam']:.3f}h | {s['scan_ms']}ms",
+                    flush=True,
+                )
+        except Exception as exc:
+            last_scan = time.time()
+            print(f"[SCAN_ERR] {type(exc).__name__}: {exc}", flush=True)
+            traceback.print_exc()
+        hub.rescan_event.wait(min(15.0, hub.scan_interval))
+
+
+def _report_loop(hub: HubState) -> None:
+    """Dedicated resilient VPS reporter thread (independent from slow USB HDD scans)."""
     last_report = 0.0
     while True:
-        s = hub.scanner.scan_once()
-        now = time.time()
-        print(
-            f"[SCAN] online={s['disk_online']} | packs={s['total_packs']} (dup-{s['duplicates_skipped']}) "
-            f"| 1x={s['total_hours_1x']:.3f}h | cam={s['total_hours_cam']:.3f}h | {s['scan_ms']}ms",
-            flush=True,
-        )
-        if hub.monitor_url and (now - last_report >= hub.report_interval or hub.rescan_event.is_set()):
-            ok = hub.push_report_once()
+        try:
+            if hub.monitor_url and hub.initial_scan_done.is_set():
+                now = time.time()
+                fast_dirty = hub.report_event.is_set() and (now - last_report >= 5.0)
+                if fast_dirty or (now - last_report >= hub.report_interval):
+                    hub.report_event.clear()
+                    ok = hub.push_report_once()
+                    last_report = time.time()
+                    print(f"[REPORT] -> {hub.monitor_url}/api/storage_report : {'OK' if ok else 'FAIL ' + hub.last_report_error}", flush=True)
+        except Exception as exc:
             last_report = time.time()
-            print(f"[REPORT] -> {hub.monitor_url}/api/storage_report : {'OK' if ok else 'FAIL ' + hub.last_report_error}", flush=True)
-        hub.rescan_event.clear()
-        hub.rescan_event.wait(hub.scan_interval)
+            print(f"[REPORT_ERR] {type(exc).__name__}: {exc}", flush=True)
+            traceback.print_exc()
+        hub.report_event.wait(5.0)
 
 
 def main() -> None:
@@ -1190,8 +1328,10 @@ def main() -> None:
     print("  [提示] 首次启动如弹出防火墙提示，请勾选“允许访问”以放行端口。")
     print("=" * 66, flush=True)
 
-    t = threading.Thread(target=_scan_and_report_loop, args=(hub,), daemon=True)
-    t.start()
+    t_scan = threading.Thread(target=_scan_loop, args=(hub,), daemon=True)
+    t_scan.start()
+    t_rep = threading.Thread(target=_report_loop, args=(hub,), daemon=True)
+    t_rep.start()
 
     server = ThreadingHTTPServer(("0.0.0.0", hub.port), HubHTTPHandler)
     stop_event = threading.Event()

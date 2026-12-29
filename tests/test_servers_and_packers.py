@@ -203,3 +203,60 @@ def test_docker_files_exist() -> None:
     dc_text = compose.read_text(encoding="utf-8")
     for profile in ("amd-intel", "nvidia", "cpu"):
         assert profile in dc_text
+
+
+def test_storage_hub_fast_register_and_corrupt_pack_resilience(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import json
+    import storage_hub_server
+
+    root = tmp_path / "sim"
+    p1 = root / "乳胶漆喷涂" / "spray_S000_20261229_000001_aaaa1111_v3"
+    p1.mkdir(parents=True)
+    (p1 / "READY.ok").write_text(
+        json.dumps({"station_id": "S000", "num_frames": 10800, "fps": 30, "num_cameras": 3, "state_sha256": "sha_one"}),
+        encoding="utf-8",
+    )
+    bad = root / "腻子打磨" / "sand_S001_bad_v3"
+    bad.mkdir(parents=True)
+    (bad / "READY.ok").write_text("{corrupt", encoding="utf-8")
+
+    scanner = storage_hub_server.StorageScanner({"root_dir": str(root)}, tmp_path / "cache.json")
+    s0 = scanner.scan_once()
+    assert s0["total_packs"] == 2  # corrupt JSON still safe or skipped without crashing loop
+    assert s0["total_hours_1x"] == pytest.approx(0.1, abs=1e-4)
+
+    # Simulate _parse_pack_entry raising OSError on corrupt dir -> scan_once must survive
+    orig_parse = storage_hub_server._parse_pack_entry
+
+    def _boom_on_bad(pack_dir, *args, **kwargs):
+        if "bad_v3" in pack_dir.name:
+            raise OSError("simulated USB HDD lock")
+        return orig_parse(pack_dir, *args, **kwargs)
+
+    monkeypatch.setattr(storage_hub_server, "_parse_pack_entry", _boom_on_bad)
+    s1 = scanner.scan_once()
+    assert s1["total_packs"] >= 1
+    assert s1["total_hours_1x"] == pytest.approx(0.1, abs=1e-4)
+
+    # Fast O(1) register of newly arrived pack increments hours immediately
+    p2 = root / "腻子喷涂收刮" / "putty_S002_20261229_000002_bbbb2222_v3"
+    p2.mkdir(parents=True)
+    (p2 / "READY.ok").write_text(
+        json.dumps({"station_id": "S002", "num_frames": 21600, "fps": 30, "num_cameras": 3, "state_sha256": "sha_two"}),
+        encoding="utf-8",
+    )
+    assert scanner.register_pack_fast(p2) is True
+    s2 = scanner.get_summary()
+    assert s2["total_hours_1x"] == pytest.approx(0.3, abs=1e-4)
+
+    # Duplicate SHA pack must not double-count
+    p_dup = root / "腻子喷涂收刮" / "putty_S002_dup_v3"
+    p_dup.mkdir(parents=True)
+    (p_dup / "READY.ok").write_text(
+        json.dumps({"station_id": "S002", "num_frames": 21600, "fps": 30, "num_cameras": 3, "state_sha256": "sha_two"}),
+        encoding="utf-8",
+    )
+    assert scanner.register_pack_fast(p_dup) is True
+    s3 = scanner.get_summary()
+    assert s3["total_hours_1x"] == pytest.approx(0.3, abs=1e-4)
+    assert s3["duplicates_skipped"] >= 1

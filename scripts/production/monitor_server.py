@@ -54,6 +54,7 @@ def _default_control() -> dict:
         "revision": 0,
         "global": {
             "run_mode": "produce_and_upload",
+            "robot_choice": "keep",
             "workers": "auto",
             "upload_target_mode": "local",
             "upload_target": "",
@@ -167,6 +168,12 @@ def _sanitize_control_patch(patch: dict, allow_none: bool = False) -> dict:
             out["run_mode"] = None
         elif str(v) in ("produce_and_upload", "upload_only", "paused"):
             out["run_mode"] = str(v)
+    if "robot_choice" in patch:
+        v = patch["robot_choice"]
+        if v is None and allow_none:
+            out["robot_choice"] = None
+        elif str(v).strip().lower() in ("keep", "spray", "sander", "putty"):
+            out["robot_choice"] = str(v).strip().lower()
     if "workers" in patch:
         v = patch["workers"]
         if v is None and allow_none:
@@ -602,6 +609,7 @@ def _render_dashboard_html(live_mode: bool = True) -> bytes:
     thumbs_html = []
     cnt_online_tab = 0
     cnt_offline_tab = 0
+    latest_ver_ss = str((payload.get("update_manifest") or {}).get("version") or "").strip()
     for n in nodes_list:
         age = max(0.0, now - float(n.get("ts", 0)))
         is_offline = age >= 180
@@ -615,6 +623,20 @@ def _render_dashboard_html(live_mode: bool = True) -> bytes:
             badge_cell = f'{badge} <button class="rmbtn" onclick="removeNode({pid_js})">移除</button>'
         else:
             badge_cell = badge
+        has_ctrl_ss = bool(n.get("code_version") or (n.get("control_revision") is not None))
+        cur_ver_ss = str(n.get("code_version") or "").strip()
+        need_upd_ss = bool(has_ctrl_ss and latest_ver_ss and cur_ver_ss and cur_ver_ss != latest_ver_ss)
+        if has_ctrl_ss:
+            pid_ctrl_js = html_lib.escape(json.dumps(str(n.get("pc_id", ""))), quote=True)
+            if need_upd_ss:
+                upd_tip_ss = html_lib.escape(f"当前 v{cur_ver_ss} → 最新 v{latest_ver_ss}，可在总控一键更新")
+                id_ver_badge_ss = f' <span class="tag needupd" title="{upd_tip_ss}">待更新</span>'
+            else:
+                id_ver_badge_ss = ""
+            badge_cell = f'{badge_cell} <button class="ctrlbtn" onclick="openNodeCtrl({pid_ctrl_js})">控制</button>'
+        else:
+            id_ver_badge_ss = ' <span class="tag legacy" title="旧版工作端不支持远程热控与自动更新，待换用三合一包">旧版</span>'
+            badge_cell = f'{badge_cell} <span class="tag legacy" title="旧版工作端不支持远程热控与自动更新，待换用三合一包">旧版</span>'
         is_1x = (n.get("hours_mode") == "sim_1x")
         nhrs = float(n.get("camera_hours", 0.0)) if is_1x else float(n.get("camera_hours", 0.0)) / 6.0
         nspd = float(n.get("vid_min_per_hr", 0.0)) if is_1x else float(n.get("vid_min_per_hr", 0.0)) / 6.0
@@ -634,7 +656,7 @@ def _render_dashboard_html(live_mode: bool = True) -> bytes:
                 warn_badge = f'<div><span class="badge warn" title="{html_lib.escape(up_note)}">⚠ {html_lib.escape(str(n.get("upload_state") or "等待中"))}</span></div>'
             ready_cell = f'<b>{ready}</b> 包<div class="muted" style="font-size:11px">已传 {up_cnt} / 待传 {pend_cnt}</div>{warn_badge}'
         else:
-            ready_cell = f'<b>{ready}</b> 包'
+            ready_cell = f'<b>{ready}</b> 包<div class="muted" style="font-size:11px">未配置上传</div>'
         up_st_err = str(n.get("upload_status") or "")
         err_raw = str(n.get("last_error", "") or (n.get("upload_error", "") if up_st_err == "error" else "") or "")
         err_cell = f'<span class="errtxt" title="{html_lib.escape(err_raw)}">{html_lib.escape(err_raw)}</span>' if err_raw else '<span class="muted">-</span>'
@@ -649,10 +671,11 @@ def _render_dashboard_html(live_mode: bool = True) -> bytes:
         hw_meta_line = _hw_meta_subline_html(n)
         ver_tag = f' <span class="tag hwos">v{html_lib.escape(str(n.get("code_version")))}</span>' if n.get("code_version") else ""
         hw_cell = f'<div>{html_lib.escape(str(n.get("gpu_name","-")))} ({int(n.get("workers",0))}w · {cam_tag}){ver_tag}</div>{cpu_line}{hw_meta_line}'
+        ver_title_ss = f' title="版本 v{html_lib.escape(cur_ver_ss)}"' if cur_ver_ss else ""
         if not is_offline:
             rows_html.append(
                 f"<tr>"
-                f"<td class=\"idcol\"><b>{pid}</b>{_ip_subline_html(n)}</td>"
+                f"<td class=\"idcol\"><b{ver_title_ss}>{pid}</b>{id_ver_badge_ss}{_ip_subline_html(n)}</td>"
                 f"<td class=\"nowrap\">{badge_cell}</td>"
                 f"<td class=\"nowrap\">{uptime_str}</td>"
                 f"<td class=\"hwcol\">{hw_cell}</td>"
@@ -806,14 +829,23 @@ function renderAll(data) {
     putty_spray: {label:'喷涂+刮腻子一体机', cls:'r-putty', total:0, online:0, hours:0, packs:0},
   };
   const rows = [], thumbs = [], waitUploadNodes = [];
-  let waitPendingSum = 0;
+  let waitPendingSum = 0, cntNeedUpd = 0, cntLegacyVer = 0;
   const ctrlAll = data.control || {global:{}, nodes:{}};
   const ctrlNodes = ctrlAll.nodes || {};
+  const latestVer = String((data.update_manifest && data.update_manifest.version) || '').trim();
   for (const n of nodes) {
     const age = Math.max(0, now - Number(n.ts || 0));
     const isOn = age < 45;
     const isOffline = age >= 180;
-    if (isOffline) cntOfflineTab++; else cntOnlineTab++;
+    const hasCtrl = Boolean(n.code_version || (n.control_revision !== null && n.control_revision !== undefined));
+    const curVer = String(n.code_version || '').trim();
+    const needUpd = Boolean(hasCtrl && latestVer && curVer && curVer !== latestVer);
+    if (isOffline) cntOfflineTab++;
+    else {
+      cntOnlineTab++;
+      if (!hasCtrl) cntLegacyVer++;
+      else if (needUpd) cntNeedUpd++;
+    }
     const startTs = Number(n.first_seen_ts || n.started_ts || n.ts || now);
     const uptime = fmtDur(now - startTs);
     const is1x = (n.hours_mode === 'sim_1x');
@@ -847,7 +879,7 @@ function renderAll(data) {
     const purgeLine = n.last_purge_result ? `<div class="muted" style="font-size:10px" title="${esc(n.last_purge_result)}">${esc(n.last_purge_result)}</div>` : '';
     const readyHtml = n.upload_target
       ? `<b>${ready}</b> 包<div class="muted" style="font-size:11px">已传 ${Number(n.uploaded_packs || 0)} / 待传 ${Number(n.pending_uploads || 0)}</div>${localUpLine}${purgeLine}${upWarnBadge}`
-      : `<b>${ready}</b> 包`;
+      : `<b>${ready}</b> 包<div class="muted" style="font-size:11px">未配置上传</div>`;
     totHrs += hrs; totEps += eps; totFail += fail; totReady += ready;
     if (isOn) { online++; totSpdMin += spdMin; }
     const rm = robotMeta(n);
@@ -862,14 +894,20 @@ function renderAll(data) {
 
     const badge = isOn ? '<span class="badge ok">在线</span>' : (age < 180 ? '<span class="badge warn">延迟</span>' : '<span class="badge err">离线</span>');
     const rmBtn = isOffline ? ` <button class="rmbtn" onclick='removeNode(${JSON.stringify(String(n.pc_id || ''))})'>移除</button>` : '';
-    const ctrlBtn = ` <button class="ctrlbtn" onclick='openNodeCtrl(${JSON.stringify(String(n.pc_id || ''))})'>控制</button>`;
+    const ctrlBtn = hasCtrl
+      ? ` <button class="ctrlbtn" onclick='openNodeCtrl(${JSON.stringify(String(n.pc_id || ''))})'>控制</button>`
+      : ' <span class="tag legacy" title="旧版工作端不支持远程热控与自动更新，待换用三合一包">旧版</span>';
+    const idVerBadge = !hasCtrl
+      ? ' <span class="tag legacy" title="旧版工作端不支持远程热控与自动更新，待换用三合一包">旧版</span>'
+      : (needUpd ? ` <span class="tag needupd" title="当前 v${esc(curVer)} → 最新 v${esc(latestVer)}，可在总控一键更新">待更新</span>` : '');
+    const verTitle = curVer ? ` title="版本 v${esc(curVer)}"` : '';
     const hasOv = Boolean(ctrlNodes[n.pc_id] && Object.values(ctrlNodes[n.pc_id]).some(v => v !== null && v !== undefined));
-    const ovTag = hasOv ? ' <span class="tag home" title="该机器使用独立覆盖配置">独立配置</span>' : '';
+    const ovTag = (hasCtrl && hasOv) ? ' <span class="tag home" title="该机器使用独立覆盖配置">独立配置</span>' : '';
     const rMode = String(n.run_mode || 'produce_and_upload');
     const modeTag = rMode === 'upload_only'
       ? ' <span class="badge warn" style="font-size:10px">仅上传</span>'
       : (rMode === 'paused' ? ' <span class="badge info" style="font-size:10px">已暂停</span>' : '');
-    const verTag = n.code_version ? ` <span class="tag hwos">v${esc(n.code_version)}</span>` : '';
+    const verTag = '';
     const updNote = n.update_state ? `<div class="subline" style="color:#79c0ff">${esc(n.update_state)}</div>` : '';
     const cpuName = String(n.cpu_name || '').trim();
     const cpuThr = Number(n.cpu_threads || 0);
@@ -880,7 +918,7 @@ function renderAll(data) {
     const err = String(n.last_error || (upSt === 'error' ? (n.upload_error || '') : '') || '');
     const errHtml = err ? `<span class="errtxt" title="${esc(err)}">${esc(err)}</span>` : '<span class="muted">-</span>';
     rows.push(`<tr>
-      <td class="idcol"><b>${esc(n.pc_id)}</b>${ovTag}${modeTag}${ipSublineHtml(n)}</td>
+      <td class="idcol"><b${verTitle}>${esc(n.pc_id)}</b>${idVerBadge}${ovTag}${modeTag}${ipSublineHtml(n)}</td>
       <td class="nowrap">${badge}${ctrlBtn}${rmBtn}</td>
       <td class="nowrap">${uptime}</td>
       <td class="hwcol"><div>${esc(n.gpu_name || '-')} (${Number(n.workers || 0)}w · ${camTag})${verTag}</div>${cpuLine}${hwMetaLine}${updNote}</td>
@@ -901,11 +939,15 @@ function renderAll(data) {
   }
   const tabBar = document.getElementById('tabBar');
   if (tabBar) {
+    const migParts = [];
+    if (cntNeedUpd > 0) migParts.push(`<span class="badge info">待更新 ${cntNeedUpd} 台</span>`);
+    if (cntLegacyVer > 0) migParts.push(`<span class="badge warn">旧版待换 ${cntLegacyVer} 台</span>`);
+    const migPill = migParts.length ? `<span style="margin-left:auto;display:flex;gap:6px;align-items:center;">${migParts.join('')}</span>` : '';
     tabBar.innerHTML = [
       ['online', `在线 / 延迟 (${cntOnlineTab})`],
       ['offline', `离线 (${cntOfflineTab})`],
       ['all', `全部 (${nodes.length})`],
-    ].map(([k, lbl]) => `<button class="tabbtn${_activeTab === k ? ' active' : ''}" data-tab="${k}" onclick="setTab('${k}')">${lbl}</button>`).join('');
+    ].map(([k, lbl]) => `<button class="tabbtn${_activeTab === k ? ' active' : ''}" data-tab="${k}" onclick="setTab('${k}')">${lbl}</button>`).join('') + migPill;
   }
   const emptyMsg = _activeTab === 'online' ? '当前无在线机器（点击「离线」标签查看已离线设备）' : (_activeTab === 'offline' ? '当前无离线机器' : '等待工作机上报心跳...');
   const st = (data.storage && data.storage.total_hours_1x != null) ? data.storage : null;
@@ -986,6 +1028,7 @@ function renderAll(data) {
 function openGlobalCtrl() {
   const c = (_lastData && _lastData.control && _lastData.control.global) || {};
   document.getElementById('gRunMode').value = c.run_mode || 'produce_and_upload';
+  document.getElementById('gRobotChoice').value = c.robot_choice || 'keep';
   document.getElementById('gWorkers').value = (c.workers === undefined || c.workers === null || c.workers === '') ? 'auto' : String(c.workers);
   document.getElementById('gUpMode').value = c.upload_target_mode || 'local';
   document.getElementById('gUpTarget').value = c.upload_target || '';
@@ -1020,6 +1063,7 @@ async function saveGlobalCtrl() {
   const delRaw = document.getElementById('gDelAfter').value;
   const body = {
     run_mode: document.getElementById('gRunMode').value,
+    robot_choice: document.getElementById('gRobotChoice').value,
     workers: document.getElementById('gWorkers').value.trim() || 'auto',
     upload_target_mode: document.getElementById('gUpMode').value,
     upload_target: document.getElementById('gUpTarget').value.trim(),
@@ -1062,6 +1106,7 @@ function openNodeCtrl(pcId) {
   const ov = (_lastData && _lastData.control && _lastData.control.nodes && _lastData.control.nodes[pcId]) || {};
   document.getElementById('nCtrlTitle').textContent = `单机远程控制 — ${pcId}`;
   document.getElementById('nRunMode').value = ov.run_mode ?? '';
+  document.getElementById('nRobotChoice').value = ov.robot_choice ?? '';
   document.getElementById('nWorkers').value = (ov.workers === null || ov.workers === undefined) ? '' : String(ov.workers);
   document.getElementById('nUpMode').value = ov.upload_target_mode ?? '';
   document.getElementById('nUpTarget').value = ov.upload_target ?? '';
@@ -1075,6 +1120,7 @@ function openNodeCtrl(pcId) {
 function closeNodeCtrl() { document.getElementById('nodeCtrlModal').classList.remove('open'); }
 async function saveNodeCtrl() {
   const rm = document.getElementById('nRunMode').value;
+  const rc = document.getElementById('nRobotChoice').value;
   const wk = document.getElementById('nWorkers').value.trim();
   const um = document.getElementById('nUpMode').value;
   const ut = document.getElementById('nUpTarget').value.trim();
@@ -1084,6 +1130,7 @@ async function saveNodeCtrl() {
     pc_id: _editingPcId,
     overrides: {
       run_mode: rm === '' ? null : rm,
+      robot_choice: rc === '' ? null : rc,
       workers: wk === '' ? null : wk,
       upload_target_mode: um === '' ? null : um,
       upload_target: ut === '' ? null : ut,
@@ -1171,6 +1218,8 @@ pollStatus();
   .tag.hwvend {{ background:#1c2d4a; color:#79c0ff; }}
   .tag.hwgl {{ background:#103a42; color:#38d9c0; }}
   .tag.hwenc {{ background:#342152; color:#c89cff; }}
+  .tag.needupd {{ background:#18304d; color:#79c0ff; border:1px solid rgba(121,192,255,.45); }}
+  .tag.legacy {{ background:#3d2f14; color:#f2cc60; border:1px solid rgba(242,204,96,.4); }}
   [data-theme="light"] .tag.corp {{ background:#dafbe1; color:#1a7f37; }}
   [data-theme="light"] .tag.home {{ background:#fff8c5; color:#9a6700; }}
   [data-theme="light"] .tag.ext {{ background:#eaeef2; color:#57606a; }}
@@ -1179,6 +1228,8 @@ pollStatus();
   [data-theme="light"] .tag.hwvend {{ background:#ddf4ff; color:#0969da; }}
   [data-theme="light"] .tag.hwgl {{ background:#d5f5ef; color:#0b7a6b; }}
   [data-theme="light"] .tag.hwenc {{ background:#efe5ff; color:#6b35c7; }}
+  [data-theme="light"] .tag.needupd {{ background:#ddf4ff; color:#0969da; border:1px solid rgba(9,105,218,.35); }}
+  [data-theme="light"] .tag.legacy {{ background:#fff8c5; color:#9a6700; border:1px solid rgba(154,103,0,.35); }}
   .ip {{ font-family: ui-monospace, SFMono-Regular, Consolas, monospace; color:var(--fg); opacity:.88; }}
   .hwcol {{ min-width:190px; }}
   .perfcol {{ min-width:155px; white-space:nowrap; }}
@@ -1262,9 +1313,10 @@ pollStatus();
     <div id="ctabGlobal">
       <div class="mgrid">
         <label>运行模式</label><select id="gRunMode"><option value="produce_and_upload">生产 + 上传</option><option value="upload_only">停止生产 · 仅上传</option><option value="paused">全部暂停（保进度）</option></select>
+        <label>目标机型</label><select id="gRobotChoice"><option value="keep">保持各机当前机型</option><option value="spray">1 - 喷涂机器人（乳胶漆喷涂）</option><option value="sander">2 - 打磨机器人（腻子打磨）</option><option value="putty">3 - 喷涂+刮腻子一体机（腻子喷涂收刮）</option></select>
         <label>Worker 并发数</label><input id="gWorkers" placeholder="auto 或 1~16"/>
         <label>上传地址模式</label><select id="gUpMode"><option value="local">保留各机本地配置</option><option value="custom">统一指定新地址（热切换）</option><option value="disabled">临时停用上传</option></select>
-        <label>统一上传地址</label><input id="gUpTarget" placeholder="http://172.17.40.22:8766 或 \\\\IP\\share"/>
+        <label>统一上传地址</label><input id="gUpTarget" placeholder="http://172.17.40.22:8766 或 \\\\IP\\share" oninput="if(this.value.trim()&&document.getElementById('gUpMode').value==='local')document.getElementById('gUpMode').value='custom';"/>
         <label>上传账号 / 密码</label><div style="display:flex;gap:8px"><input id="gUpUser" placeholder="kelan"/><input id="gUpPass" type="password" placeholder="kelan@123"/></div>
         <label>上传后删本地包</label><select id="gDelAfter"><option value="">保持各机本地设置</option><option value="false">否（保留本地副本）</option><option value="true">是（校验后删本地包）</option></select>
         <label>生效时机</label><select id="gApplyMode"><option value="graceful">优雅生效（等当前墙跑完，推荐）</option><option value="immediate">立即生效（丢弃未完临时帧）</option></select>
@@ -1293,9 +1345,10 @@ pollStatus();
     <div class="mhead"><h3 id="nCtrlTitle" style="margin:0">单机远程控制</h3><button class="sbtn" onclick="closeNodeCtrl()">关闭</button></div>
     <div class="mgrid">
       <label>运行模式</label><select id="nRunMode"><option value="">跟随全局</option><option value="produce_and_upload">生产 + 上传</option><option value="upload_only">停止生产 · 仅上传</option><option value="paused">全部暂停</option></select>
+      <label>切换运行机器人</label><select id="nRobotChoice"><option value="">跟随全局</option><option value="keep">保持本机当前机型</option><option value="spray">1 - 喷涂机器人</option><option value="sander">2 - 打磨机器人</option><option value="putty">3 - 喷涂+刮腻子一体机</option></select>
       <label>Worker 并发数</label><input id="nWorkers" placeholder="留空跟随全局，或填 auto / 1~16"/>
       <label>上传地址模式</label><select id="nUpMode"><option value="">跟随全局</option><option value="local">本地配置</option><option value="custom">单独指定地址</option><option value="disabled">停用上传</option></select>
-      <label>单独上传地址</label><input id="nUpTarget" placeholder="http://172.17.40.22:8766"/>
+      <label>单独上传地址</label><input id="nUpTarget" placeholder="http://172.17.40.22:8766" oninput="if(this.value.trim()&&['','local'].includes(document.getElementById('nUpMode').value))document.getElementById('nUpMode').value='custom';"/>
       <label>上传后删本地包</label><select id="nDelAfter"><option value="">跟随全局</option><option value="false">否（保留本地）</option><option value="true">是（删本地）</option></select>
       <label>生效时机</label><select id="nApplyMode"><option value="">跟随全局</option><option value="graceful">优雅生效（推荐）</option><option value="immediate">立即生效</option></select>
     </div>
