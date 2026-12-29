@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import errno
 import hashlib
 import http.client
 import ipaddress
@@ -371,7 +372,7 @@ def _upload_pack_http(
 
     # 1. Check collector status for idempotency & file-level resume
     check_path = f"{base_path}/api/check?pack={urllib.parse.quote(pack_name)}"
-    conn = _http_open(parsed, timeout=30.0)
+    conn = _http_open(parsed, timeout=15.0)
     try:
         conn.request("GET", check_path, headers=headers_base)
         resp = conn.getresponse()
@@ -514,23 +515,101 @@ def _upload_pack_smb(pack_dir: Path, target_dir: Path, state_cb=None) -> int:
     return copied_n
 
 
-def _upload_worker_loop(
-    out_root: Path,
-    upload_target: str,
-    upload_user: str,
-    upload_pass: str,
-    delete_after_upload: bool,
-    upload_state: dict,
-    stop_event: threading.Event,
-) -> None:
-    """Single-threaded background daemon uploader polling ready_to_copy/ every 15s."""
-    target_str = upload_target.strip()
-    is_http = target_str.lower().startswith(("http://", "https://"))
-    ready_root = out_root / "ready_to_copy"
-    backoff = 15.0
+def _is_server_unreachable_error(exc: BaseException) -> bool:
+    """Return True for transient network / server-not-running errors (infinite wait, yellow warning)."""
+    if isinstance(
+        exc,
+        (
+            ConnectionRefusedError,
+            ConnectionResetError,
+            ConnectionAbortedError,
+            BrokenPipeError,
+            TimeoutError,
+            socket.timeout,
+            socket.gaierror,
+            http.client.RemoteDisconnected,
+            urllib.error.URLError,
+        ),
+    ):
+        return True
+    if isinstance(exc, OSError):
+        winerr = getattr(exc, "winerror", None)
+        if winerr in (10061, 10060, 10051, 10065, 10054, 10053, 53, 67, 64, 59):
+            return True
+        if exc.errno in (errno.ECONNREFUSED, errno.ETIMEDOUT, errno.ENETUNREACH, errno.EHOSTUNREACH, errno.ECONNRESET, errno.EPIPE):
+            return True
+    msg = str(exc).lower()
+    return any(
+        tok in msg
+        for tok in (
+            "connection refused",
+            "actively refused",
+            "timed out",
+            "unreachable",
+            "remotedisconnected",
+            "failed to establish",
+            "name or service not known",
+            "getaddrinfo failed",
+            "network path was not found",
+            "找不到网络路径",
+            "由于目标计算机积极拒绝",
+        )
+    )
 
-    def _set_state(txt: str) -> None:
-        upload_state["state"] = txt
+
+def _is_disk_full_error(exc: BaseException) -> bool:
+    if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
+        return True
+    msg = str(exc).lower()
+    return ("507" in msg) or ("no space" in msg) or ("disk full" in msg) or ("insufficient storage" in msg)
+
+
+def _list_ready_roots(out_root: Path) -> list[Path]:
+    """Return all unique existing ready_to_copy directories (active robot + legacy root + sibling robots)."""
+    candidates: list[Path] = [out_root / "ready_to_copy"]
+    # Also scan legacy single-robot output_data/ready_to_copy so copied legacy packs auto-upload!
+    shared_out = (ROOT / "output_data").resolve()
+    candidates.append(shared_out / "ready_to_copy")
+    if shared_out.exists():
+        for sib in sorted(shared_out.glob("*/ready_to_copy")):
+            candidates.append(sib)
+    if out_root.parent.name == "output_data" and out_root.parent.exists():
+        candidates.append(out_root.parent / "ready_to_copy")
+        for sib in sorted(out_root.parent.glob("*/ready_to_copy")):
+            candidates.append(sib)
+    seen: set[str] = set()
+    roots: list[Path] = []
+    for c in candidates:
+        try:
+            key = str(c.resolve()).lower() if os.name == "nt" else str(c.resolve())
+        except OSError:
+            continue
+        if key in seen or not c.exists():
+            continue
+        seen.add(key)
+        roots.append(c)
+    return roots
+
+
+def _scan_pending_upload_packs(out_root: Path) -> tuple[list[Path], int]:
+    """Scan ready_to_copy (plus legacy output_data/ready_to_copy & sibling robot dirs) for pending packs."""
+    ready_roots = _list_ready_roots(out_root)
+    pending: list[Path] = []
+    uploaded_local = 0
+    seen_packs: set[str] = set()
+    for rr in ready_roots:
+        for rok in list(rr.glob("*_v3/READY.ok")):
+            pdir = rok.parent
+            if not rok.exists():
+                continue
+            pkey = str(pdir.resolve()).lower() if os.name == "nt" else str(pdir.resolve())
+            if pkey in seen_packs:
+                continue
+            seen_packs.add(pkey)
+            if (pdir / "UPLOADED.ok").exists():
+                uploaded_local += 1
+            else:
+                pending.append(pdir)
 
     def _safe_mtime(p: Path) -> float:
         try:
@@ -538,28 +617,150 @@ def _upload_worker_loop(
         except OSError:
             return 0.0
 
-    while not stop_event.is_set():
-        pack_dir: Path | None = None
-        try:
-            pending: list[Path] = []
-            if ready_root.exists():
-                for rok in list(ready_root.glob("*_v3/READY.ok")):
-                    pdir = rok.parent
-                    if rok.exists() and not (pdir / "UPLOADED.ok").exists():
-                        pending.append(pdir)
-            pending.sort(key=_safe_mtime)
+    pending.sort(key=_safe_mtime)
+    return pending, uploaded_local
 
-            if not pending:
-                _set_state("空闲（全部已上传）")
-                backoff = 15.0
-                stop_event.wait(15.0)
+
+def _count_uploaded_local_stats(out_root: Path) -> tuple[int, float]:
+    """Return (count, total_gb) of local *_v3 packs that have BOTH READY.ok and UPLOADED.ok."""
+    cnt = 0
+    total_bytes = 0
+    seen_packs: set[str] = set()
+    for rr in _list_ready_roots(out_root):
+        for rok in list(rr.glob("*_v3/READY.ok")):
+            pdir = rok.parent
+            if not pdir.is_dir() or not rok.is_file() or not (pdir / "UPLOADED.ok").is_file():
                 continue
+            pkey = str(pdir.resolve()).lower() if os.name == "nt" else str(pdir.resolve())
+            if pkey in seen_packs:
+                continue
+            seen_packs.add(pkey)
+            cnt += 1
+            for fp in pdir.rglob("*"):
+                if fp.is_file():
+                    try:
+                        total_bytes += fp.stat().st_size
+                    except OSError:
+                        pass
+    return cnt, round(total_bytes / (1024 ** 3), 2)
 
-            pack_dir = pending[0]
-            if is_http:
-                n_sent = _upload_pack_http(pack_dir, target_str, user=upload_user, password=upload_pass, state_cb=_set_state)
+
+def _purge_uploaded_local_packs(out_root: Path) -> dict:
+    """STRICTLY delete ONLY local *_v3 packs containing BOTH READY.ok AND UPLOADED.ok.
+    Never touches pending packs, completed_ledger/, episodes/, or temp folders.
+    """
+    deleted_packs = 0
+    freed_bytes = 0
+    seen_packs: set[str] = set()
+    for rr in _list_ready_roots(out_root):
+        for rok in list(rr.glob("*_v3/READY.ok")):
+            pdir = rok.parent
+            if not pdir.is_dir() or not pdir.name.endswith("_v3"):
+                continue
+            if not rok.is_file() or not (pdir / "UPLOADED.ok").is_file():
+                continue
+            pkey = str(pdir.resolve()).lower() if os.name == "nt" else str(pdir.resolve())
+            if pkey in seen_packs:
+                continue
+            seen_packs.add(pkey)
+            sz = 0
+            for fp in pdir.rglob("*"):
+                if fp.is_file():
+                    try:
+                        sz += fp.stat().st_size
+                    except OSError:
+                        pass
+            shutil.rmtree(pdir, ignore_errors=True)
+            if not pdir.exists():
+                deleted_packs += 1
+                freed_bytes += sz
+    return {"deleted_packs": deleted_packs, "freed_gb": round(freed_bytes / (1024 ** 3), 3)}
+
+
+def _upload_worker_loop(
+    out_root: Path,
+    upload_cfg: dict,
+    upload_cfg_lock: threading.Lock,
+    wake_event: threading.Event,
+    upload_state: dict,
+    stop_event: threading.Event,
+) -> None:
+    """Single-threaded background daemon uploader supporting hot target switch & infinite non-alarming waiting."""
+    wait_s = 10.0
+    last_ver = -1
+    last_wait_log_ts = 0.0
+
+    def _set(status: str, state_txt: str, notice: str = "", last_err: str = "") -> None:
+        upload_state["status"] = status
+        upload_state["state"] = state_txt
+        upload_state["notice"] = notice
+        upload_state["last_error"] = last_err
+
+    while not stop_event.is_set():
+        wake_event.clear()
+        with upload_cfg_lock:
+            cur_ver = int(upload_cfg.get("version", 0))
+            target_str = str(upload_cfg.get("target") or "").strip()
+            upload_user = str(upload_cfg.get("user") or "")
+            upload_pass = str(upload_cfg.get("pass") or "")
+            delete_after_upload = bool(upload_cfg.get("delete_after_upload", False))
+            paused = bool(upload_cfg.get("paused", False))
+            pending_update = bool(upload_cfg.get("pending_update", False))
+
+        if cur_ver != last_ver:
+            last_ver = cur_ver
+            wait_s = 10.0
+            last_wait_log_ts = 0.0
+
+        pending, uploaded_local = _scan_pending_upload_packs(out_root)
+        upload_state["uploaded_local"] = uploaded_local
+        upload_state["pending_count"] = len(pending)
+
+        if not target_str:
+            _set("disabled", "未启用上传", "", "")
+            wake_event.wait(10.0)
+            continue
+
+        if paused or pending_update:
+            reason = "准备更新，上传暂停" if pending_update else "已暂停上传"
+            _set("paused", reason, "", "")
+            wake_event.wait(5.0)
+            continue
+
+        if not pending:
+            _set("idle", "空闲（全部已上传）", "", "")
+            wait_s = 10.0
+            wake_event.wait(10.0)
+            continue
+
+        is_http = target_str.lower().startswith(("http://", "https://"))
+        pack_dir = pending[0]
+        try:
+            if not is_http:
+                tgt_path = Path(target_str)
+                if not tgt_path.exists():
+                    raise FileNotFoundError(f"共享目录不可达: {target_str}")
+                upload_state["status"] = "uploading"
+                upload_state["notice"] = ""
+                upload_state["last_error"] = ""
+                n_sent = _upload_pack_smb(
+                    pack_dir,
+                    tgt_path,
+                    state_cb=lambda txt: upload_state.update({"status": "uploading", "state": txt}),
+                )
             else:
-                n_sent = _upload_pack_smb(pack_dir, Path(target_str), state_cb=_set_state)
+                upload_state["status"] = "uploading"
+                upload_state["notice"] = ""
+                upload_state["last_error"] = ""
+                n_sent = _upload_pack_http(
+                    pack_dir,
+                    target_str,
+                    user=upload_user,
+                    password=upload_pass,
+                    state_cb=lambda txt: upload_state.update({"status": "uploading", "state": txt}),
+                )
+
+            # Check if target changed mid-flight; receipt accurately records the target we finished uploading to
             receipt = {
                 "pack_name": pack_dir.name,
                 "target": target_str,
@@ -570,24 +771,44 @@ def _upload_worker_loop(
             if delete_after_upload:
                 shutil.rmtree(pack_dir, ignore_errors=True)
                 upload_state["uploaded_deleted"] = int(upload_state.get("uploaded_deleted", 0)) + 1
-            upload_state["last_error"] = ""
-            backoff = 15.0
-            _set_state(f"已上传 {pack_dir.name}")
+            else:
+                upload_state["uploaded_local"] = uploaded_local + 1
+            upload_state["pending_count"] = max(0, len(pending) - 1)
+            wait_s = 10.0
+            last_wait_log_ts = 0.0
+            _set("idle", f"已上传 {pack_dir.name}", "", "")
             print(f"[UPLOAD] DONE {pack_dir.name} -> {target_str} (transferred={n_sent}, delete_local={delete_after_upload})", flush=True)
         except Exception as e:
-            label = pack_dir.name if pack_dir is not None else "scan"
-            err_msg = f"[{time.strftime('%H:%M:%S')} {label}] {type(e).__name__}: {e}"
-            upload_state["last_error"] = err_msg[:220]
-            _set_state(f"重试等待 ({int(backoff)}s)")
-            print(f"[UPLOAD] FAIL {err_msg}", flush=True)
-            try:
-                log_f = out_root / "upload_errors.log"
-                with log_f.open("a", encoding="utf-8") as lf:
-                    lf.write(f"=== {time.strftime('%Y-%m-%d %H:%M:%S')} {err_msg} ===\n")
-            except OSError:
-                pass
-            stop_event.wait(backoff)
-            backoff = min(120.0, backoff * 2.0)
+            if stop_event.is_set() or wake_event.is_set():
+                continue
+            now_t = time.time()
+            if _is_server_unreachable_error(e) or (not is_http and isinstance(e, FileNotFoundError)):
+                notice = f"上传服务未运行，等待连接 {target_str}（待传 {len(pending)} 包）"
+                _set("waiting_server", f"等待上传服务 ({int(wait_s)}s重试)", notice, "")
+                if (now_t - last_wait_log_ts) >= 120.0:
+                    last_wait_log_ts = now_t
+                    print(f"[UPLOAD] WAIT {notice}", flush=True)
+                wake_event.wait(wait_s)
+                wait_s = min(30.0, wait_s + 5.0)
+            elif _is_disk_full_error(e):
+                notice = f"接收盘空间不足，等待清理后重试：{target_str}（待传 {len(pending)} 包）"
+                _set("warning", "接收盘空间不足", notice, "")
+                if (now_t - last_wait_log_ts) >= 120.0:
+                    last_wait_log_ts = now_t
+                    print(f"[UPLOAD] WARN {notice}", flush=True)
+                wake_event.wait(30.0)
+            else:
+                err_msg = f"[{time.strftime('%H:%M:%S')} {pack_dir.name}] {type(e).__name__}: {e}"
+                _set("error", f"上传异常 ({int(wait_s)}s重试)", "", err_msg[:220])
+                print(f"[UPLOAD] FAIL {err_msg}", flush=True)
+                try:
+                    log_f = out_root / "upload_errors.log"
+                    with log_f.open("a", encoding="utf-8") as lf:
+                        lf.write(f"=== {time.strftime('%Y-%m-%d %H:%M:%S')} {err_msg} ===\n")
+                except OSError:
+                    pass
+                wake_event.wait(wait_s)
+                wait_s = min(60.0, wait_s * 1.5)
 
 
 def _safe_commit_dir(src: Path, dst: Path, retries: int = 6) -> None:
@@ -1005,6 +1226,7 @@ def _post_heartbeat_direct(
     headers: dict[str, str],
     connect_ip: str,
     timeout: float = 5.0,
+    out_response: dict | None = None,
 ) -> bool:
     parsed = urllib.parse.urlsplit(base_url)
     host = parsed.hostname or ""
@@ -1023,10 +1245,120 @@ def _post_heartbeat_direct(
     try:
         conn.request("POST", path, body=data, headers=req_headers)
         resp = conn.getresponse()
-        resp.read()
-        return 200 <= resp.status < 300
+        body = resp.read()
+        if 200 <= resp.status < 300:
+            if out_response is not None and body:
+                try:
+                    parsed_obj = json.loads(body.decode("utf-8"))
+                    if isinstance(parsed_obj, dict):
+                        out_response.clear()
+                        out_response.update(parsed_obj)
+                except Exception:
+                    pass
+            return True
+        return False
     finally:
         conn.close()
+
+
+def _read_code_version() -> str:
+    for cand in (ROOT / "VERSION.json", PROD_DIR / "VERSION.json"):
+        if cand.is_file():
+            try:
+                data = json.loads(cand.read_text(encoding="utf-8"))
+                ver = str(data.get("version") or "").strip()
+                if ver:
+                    return ver
+            except Exception:
+                pass
+    return "dev"
+
+
+def _download_vps_file(
+    url: str,
+    rel_path: str,
+    dst_path: Path,
+    expected_sha256: str = "",
+    user: str = "",
+    password: str = "",
+    resolve_ip: str = "",
+    timeout: float = 60.0,
+) -> tuple[bool, str]:
+    """Authenticated GET download from VPS with https->http fallback, Fake-IP bypass & SHA-256 verification."""
+    if not url:
+        return False, "empty monitor_url"
+    headers: dict[str, str] = {}
+    if user:
+        tok = base64.b64encode(f"{user}:{password}".encode("utf-8")).decode("ascii")
+        headers["Authorization"] = f"Basic {tok}"
+    candidates = [url]
+    if url.lower().startswith("https://"):
+        candidates.append("http://" + url[8:])
+
+    pinned_ip = resolve_ip.strip()
+    if not pinned_ip:
+        parsed = urllib.parse.urlsplit(url)
+        host = parsed.hostname or ""
+        if host:
+            try:
+                for info in socket.getaddrinfo(host, parsed.port or 443, type=socket.SOCK_STREAM):
+                    if _is_fake_ip(str(info[4][0])):
+                        pinned_ip = _resolve_public_ipv4(host)
+                        break
+            except Exception:
+                pass
+
+    dst_path.parent.mkdir(parents=True, exist_ok=True)
+    part_path = dst_path.with_name(dst_path.name + ".part")
+    last_err = ""
+    for base in candidates:
+        parsed = urllib.parse.urlsplit(base)
+        host = parsed.hostname or ""
+        is_https = parsed.scheme.lower() == "https"
+        port = parsed.port or (443 if is_https else 80)
+        req_path = (parsed.path.rstrip("/") + "/" + rel_path.lstrip("/"))
+        req_headers = dict(headers)
+        req_headers["Host"] = parsed.netloc
+        conn = None
+        try:
+            if pinned_ip:
+                conn = (
+                    _DirectIPHTTPSConnection(host=host, connect_ip=pinned_ip, port=port, timeout=timeout)
+                    if is_https
+                    else http.client.HTTPConnection(host=pinned_ip, port=port, timeout=timeout)
+                )
+            else:
+                conn = _http_open(parsed, timeout=timeout)
+            conn.request("GET", req_path, headers=req_headers)
+            resp = conn.getresponse()
+            if resp.status != 200:
+                resp.read()
+                last_err = f"HTTP {resp.status}"
+                continue
+            hasher = hashlib.sha256()
+            with part_path.open("wb") as out_f:
+                while True:
+                    chunk = resp.read(256 * 1024)
+                    if not chunk:
+                        break
+                    out_f.write(chunk)
+                    hasher.update(chunk)
+            actual_sha = hasher.hexdigest().lower()
+            if expected_sha256 and actual_sha != expected_sha256.strip().lower():
+                part_path.unlink(missing_ok=True)
+                return False, f"SHA-256 mismatch ({actual_sha[:12]} != {expected_sha256[:12]})"
+            os.replace(part_path, dst_path)
+            return True, actual_sha
+        except Exception as exc:
+            part_path.unlink(missing_ok=True)
+            last_err = f"{type(exc).__name__}: {exc}"
+        finally:
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+    return False, last_err or "download failed"
 
 
 def _send_heartbeat(
@@ -1035,6 +1367,7 @@ def _send_heartbeat(
     user: str = "",
     password: str = "",
     resolve_ip: str = "",
+    out_response: dict | None = None,
 ) -> bool:
     if not url:
         return False
@@ -1059,7 +1392,7 @@ def _send_heartbeat(
     if pinned_ip:
         for base in candidates:
             try:
-                if _post_heartbeat_direct(base, data, headers, pinned_ip, timeout=5.0):
+                if _post_heartbeat_direct(base, data, headers, pinned_ip, timeout=5.0, out_response=out_response):
                     _mark_ok(f"{base} (direct {pinned_ip})")
                     return True
             except Exception as exc:
@@ -1073,6 +1406,16 @@ def _send_heartbeat(
             req = urllib.request.Request(endpoint, data=data, headers=headers, method="POST")
             with urllib.request.urlopen(req, timeout=5.0) as resp:
                 if 200 <= getattr(resp, "status", 200) < 300:
+                    if out_response is not None:
+                        try:
+                            raw_b = resp.read()
+                            if raw_b:
+                                parsed_obj = json.loads(raw_b.decode("utf-8"))
+                                if isinstance(parsed_obj, dict):
+                                    out_response.clear()
+                                    out_response.update(parsed_obj)
+                        except Exception:
+                            pass
                     _mark_ok(base)
                     return True
         except Exception as exc:
@@ -1097,7 +1440,7 @@ def _send_heartbeat(
             if real_ip:
                 for base in candidates:
                     try:
-                        if _post_heartbeat_direct(base, data, headers, real_ip, timeout=5.0):
+                        if _post_heartbeat_direct(base, data, headers, real_ip, timeout=5.0, out_response=out_response):
                             _mark_ok(f"{base} (auto-direct {real_ip}, bypassed Fake-IP)")
                             return True
                     except Exception as exc:
@@ -1267,8 +1610,14 @@ def _write_local_status_html(out_root: Path, hb: dict, ready_packs: list[str]) -
     items = "".join(f"<li><code>{p}</code></li>" for p in reversed(ready_packs[-30:])) or "<li>暂无已交付包</li>"
     up_line = ""
     if hb.get("upload_target"):
-        up_err = f" &nbsp;|&nbsp; <span style='color:#f85149'>{hb['upload_error']}</span>" if hb.get("upload_error") else ""
-        up_line = f"<p><b>自动汇总上传：</b>已传 {hb.get('uploaded_packs', 0)} / 待传 {hb.get('pending_uploads', 0)} &nbsp;|&nbsp; <b>状态：</b>{hb.get('upload_state', '-')}{up_err}</p>"
+        ust = str(hb.get("upload_status") or "")
+        if ust in ("waiting_server", "warning"):
+            up_note = f" &nbsp;|&nbsp; <span style='color:#f2cc60'>⚠ {hb.get('upload_notice') or hb.get('upload_state', '')}</span>"
+        elif hb.get("upload_error"):
+            up_note = f" &nbsp;|&nbsp; <span style='color:#f85149'>{hb['upload_error']}</span>"
+        else:
+            up_note = ""
+        up_line = f"<p><b>自动汇总上传：</b>已传 {hb.get('uploaded_packs', 0)} / 待传 {hb.get('pending_uploads', 0)} &nbsp;|&nbsp; <b>目标：</b><code>{hb.get('upload_target')}</code> &nbsp;|&nbsp; <b>状态：</b>{hb.get('upload_state', '-')}{up_note}</p>"
     perf_parts = []
     if hb.get("cpu_pct") is not None:
         perf_parts.append(f"CPU {hb['cpu_pct']:.1f}%")
@@ -1306,6 +1655,7 @@ def _worker_entry(args_dict: dict) -> None:
     """Standalone child worker loop."""
     wid = args_dict["worker_id"]
     n_workers = args_dict["n_workers"]
+    slot_stride = max(1, int(args_dict.get("slot_stride") or n_workers))
     pc_id = args_dict["pc_id"]
     encoder_pref = str(
         args_dict.get("encoder")
@@ -1323,8 +1673,18 @@ def _worker_entry(args_dict: dict) -> None:
     out_root = Path(args_dict["out_dir"])
     target_hours = float(args_dict["target_hours"])
     status_file = out_root / "status" / f"{pc_id}_w{wid}.json"
+    control_cmd_file = out_root / "status" / "control_cmd.json"
     status_file.parent.mkdir(parents=True, exist_ok=True)
     base_offset = _pc_shard_offset(pc_id)
+
+    def _read_control_cmd() -> dict:
+        if not control_cmd_file.exists():
+            return {}
+        try:
+            obj = json.loads(control_cmd_file.read_text(encoding="utf-8"))
+            return obj if isinstance(obj, dict) else {}
+        except Exception:
+            return {}
 
     last_preview_b64 = ""
     last_err_sticky = ""
@@ -1372,7 +1732,7 @@ def _worker_entry(args_dict: dict) -> None:
                 cam_hrs += _true_sim_hours(rec_obj)
                 if ep_done.exists():
                     shutil.rmtree(ep_done, ignore_errors=True)
-                idx += n_workers
+                idx += slot_stride
                 continue
             except Exception:
                 pass
@@ -1399,10 +1759,28 @@ def _worker_entry(args_dict: dict) -> None:
                         shutil.rmtree(ep_done, ignore_errors=True)
                 except Exception:
                     pass
-            idx += n_workers
+            idx += slot_stride
             continue
 
-        if cam_hrs >= target_hours / max(1, n_workers):
+        # Safe control checkpoints between episodes (never interrupts an active render or commit)
+        ctrl_cmd = _read_control_cmd()
+        if ctrl_cmd.get("pending_update"):
+            _write_st("UPDATE_DRAINED", "-", done_cnt, fail_cnt, cam_hrs, 0.0)
+            break
+        ctrl_mode = str(ctrl_cmd.get("run_mode") or "produce_and_upload")
+        if ctrl_mode == "upload_only":
+            _write_st("UPLOAD_ONLY", "-", done_cnt, fail_cnt, cam_hrs, 0.0)
+            break
+        if ctrl_mode == "paused":
+            _write_st("PAUSED", "-", done_cnt, fail_cnt, cam_hrs, 0.0)
+            break
+        if wid >= int(ctrl_cmd.get("target_workers", n_workers)):
+            _write_st("SCALED_DOWN", "-", done_cnt, fail_cnt, cam_hrs, 0.0)
+            break
+        if ctrl_cmd.get("target_reached") is True:
+            _write_st("TARGET_REACHED", "-", done_cnt, fail_cnt, cam_hrs, 0.0)
+            break
+        if "target_reached" not in ctrl_cmd and cam_hrs >= target_hours / max(1, n_workers):
             _write_st("TARGET_REACHED", "-", done_cnt, fail_cnt, cam_hrs, 0.0)
             break
 
@@ -1474,7 +1852,7 @@ def _worker_entry(args_dict: dict) -> None:
                 pass
             _write_st("RETRYING", ep_name, done_cnt, fail_cnt, cam_hrs, 0.0, last_err=err_msg[:220])
             time.sleep(1.0)
-        idx += n_workers
+        idx += slot_stride
 
 
 def _parse_gpu_ids(raw: str | list | None) -> list[int] | None:
@@ -1697,42 +2075,116 @@ def main() -> None:
             if not recovered:
                 shutil.rmtree(tmp, ignore_errors=True)
 
-    # Optional background auto-upload daemon thread (never blocks rendering)
-    upload_target = args.upload_target.strip()
-    upload_state = {"state": "未启用", "last_error": "", "uploaded_deleted": 0}
-    upload_stop = threading.Event()
-    if upload_target:
-        upload_state["state"] = "启动中..."
-        ut = threading.Thread(
-            target=_upload_worker_loop,
-            args=(out_root, upload_target, args.upload_user, args.upload_pass, args.delete_after_upload, upload_state, upload_stop),
-            daemon=True,
-        )
-        ut.start()
+    # Always start background auto-upload daemon thread (supports hot-switching target from VPS monitor)
+    local_upload_target = args.upload_target.strip()
+    local_upload_user = args.upload_user
+    local_upload_pass = args.upload_pass
+    local_delete_after = bool(args.delete_after_upload)
+    upload_cfg_lock = threading.Lock()
+    upload_wake = threading.Event()
+    upload_cfg = {
+        "version": 0,
+        "target": local_upload_target,
+        "user": local_upload_user,
+        "pass": local_upload_pass,
+        "delete_after_upload": local_delete_after,
+        "paused": False,
+        "pending_update": False,
+    }
+    upload_stats_file = out_root / "status" / "upload_stats.json"
+    upload_stats_file.parent.mkdir(parents=True, exist_ok=True)
+    persisted_up_stats = {"uploaded_deleted": 0, "purged_nonces": [], "last_purge_result": ""}
+    if upload_stats_file.is_file():
+        try:
+            loaded_us = json.loads(upload_stats_file.read_text(encoding="utf-8"))
+            if isinstance(loaded_us, dict):
+                persisted_up_stats["uploaded_deleted"] = int(loaded_us.get("uploaded_deleted", 0))
+                persisted_up_stats["purged_nonces"] = list(loaded_us.get("purged_nonces") or [])[-50:]
+                persisted_up_stats["last_purge_result"] = str(loaded_us.get("last_purge_result") or "")
+        except Exception:
+            pass
 
-    # Spawn supervised child processes + heartbeat loop
+    def _save_upload_stats() -> None:
+        persisted_up_stats["uploaded_deleted"] = int(upload_state.get("uploaded_deleted", 0))
+        _atomic_write_text(upload_stats_file, json.dumps(persisted_up_stats, indent=2, ensure_ascii=False), ignore_errors=True)
+
+    upload_state = {
+        "status": "idle" if local_upload_target else "disabled",
+        "state": "启动中..." if local_upload_target else "未启用上传",
+        "notice": "",
+        "last_error": "",
+        "uploaded_deleted": int(persisted_up_stats["uploaded_deleted"]),
+        "uploaded_local": 0,
+        "pending_count": 0,
+    }
+    upload_stop = threading.Event()
+    ut = threading.Thread(
+        target=_upload_worker_loop,
+        args=(out_root, upload_cfg, upload_cfg_lock, upload_wake, upload_state, upload_stop),
+        daemon=True,
+    )
+    ut.start()
+
+    # Spawn supervised child processes + heartbeat loop with hot remote control
     daemon_start_ts = time.time()
     shutdown_event = threading.Event()
+    EXIT_APPLY_UPDATE = 75
+    SLOT_STRIDE = 16
+    code_version = _read_code_version()
+    can_self_update = (os.environ.get("KELAN_LAUNCHER") == "1")
+    pack_root = Path(os.environ.get("KELAN_PACK_ROOT") or str(ROOT)).resolve()
+    control_cmd_file = out_root / "status" / "control_cmd.json"
+    control_cmd_file.parent.mkdir(parents=True, exist_ok=True)
+
+    run_mode = "produce_and_upload"
+    desired_workers = max(1, min(SLOT_STRIDE, n_workers))
+    apply_mode = "graceful"
+    control_rev = 0
+    pending_update = False
+    update_apply_mode = "graceful"
+    update_state = ""
+    update_lock = threading.Lock()
+    update_dl_active = {"busy": False, "version": ""}
+
+    def _write_control_cmd(target_reached: bool) -> None:
+        cmd_obj = {
+            "run_mode": run_mode,
+            "target_workers": desired_workers if run_mode == "produce_and_upload" else 0,
+            "pending_update": pending_update,
+            "target_reached": target_reached,
+            "revision": control_rev,
+            "updated_ts": time.time(),
+        }
+        _atomic_write_text(control_cmd_file, json.dumps(cmd_obj), ignore_errors=True)
 
     def _handle_stop_signal(signum, frame) -> None:
         shutdown_event.set()
         upload_stop.set()
+        upload_wake.set()
 
     try:
         signal.signal(signal.SIGTERM, _handle_stop_signal)
     except (AttributeError, OSError, ValueError):
         pass
 
-    procs: list[tuple[int, subprocess.Popen, dict, dict[str, str]]] = []
-    for wid in range(n_workers):
-        if wid > 0:
-            time.sleep(1.5)
-        w_enc = worker_encoders[wid] if wid < len(worker_encoders) else "libx264"
+    procs: dict[int, tuple[subprocess.Popen, dict, dict[str, str]]] = {}
+
+    def _refresh_encoder_plan(count: int) -> list[str]:
+        return video_encoder.plan_worker_encoders(
+            max(1, count),
+            hw["selected_encoder"],
+            max(1, int(hw.get("gpu_count", 1) or 1)),
+        )
+
+    def _spawn_worker(wid: int, total_for_enc: int) -> None:
+        plan_encs = _refresh_encoder_plan(total_for_enc)
+        w_enc = plan_encs[wid] if wid < len(plan_encs) else "libx264"
         gpu = hw_gpus[wid % len(hw_gpus)] if hw_gpus else None
         gpu_vaapi = (gpu.get("render_node") if isinstance(gpu, dict) else None) or hw.get("vaapi_device")
         cfg = {
             "worker_id": wid,
-            "n_workers": n_workers,
+            "n_workers": total_for_enc,
+            "slot_stride": SLOT_STRIDE,
             "pc_id": args.pc_id,
             "use_nvenc": (w_enc == "h264_nvenc"),
             "encoder": w_enc,
@@ -1749,76 +2201,239 @@ def main() -> None:
             [sys.executable, str(Path(__file__).resolve()), "--_child-config", json.dumps(cfg)],
             env=child_env,
         )
-        procs.append((wid, p, cfg, child_env))
+        procs[wid] = (p, cfg, child_env)
+
+    def _clean_incomplete_tmp_dirs() -> None:
+        ep_dir = out_root / "episodes" / args.pc_id
+        if not ep_dir.exists():
+            return
+        for td in list(ep_dir.glob("ep_*_tmp")):
+            if td.is_dir():
+                shutil.rmtree(td, ignore_errors=True)
+
+    def _stop_worker_proc(wid: int) -> None:
+        item = procs.pop(wid, None)
+        if item is None:
+            return
+        p, _, _ = item
+        if p.poll() is None:
+            p.terminate()
+            try:
+                p.wait(timeout=5.0)
+            except subprocess.TimeoutExpired:
+                p.kill()
+
+    def _start_update_download(manifest: dict) -> None:
+        nonlocal update_state
+        ver = str(manifest.get("version") or "").strip()
+        sha = str(manifest.get("sha256") or "").strip().lower()
+        if not ver or not sha:
+            return
+        with update_lock:
+            if update_dl_active["busy"] and update_dl_active["version"] == ver:
+                return
+            pending_meta = pack_root / "_updates" / "pending_update.json"
+            if pending_meta.is_file():
+                try:
+                    pm = json.loads(pending_meta.read_text(encoding="utf-8"))
+                    if str(pm.get("version") or "") == ver and str(pm.get("sha256") or "").lower() == sha:
+                        return
+                except Exception:
+                    pass
+            update_dl_active["busy"] = True
+            update_dl_active["version"] = ver
+            update_state = f"正在下载 v{ver}..."
+
+        def _dl_job() -> None:
+            nonlocal pending_update, update_state
+            try:
+                bundle_dst = pack_root / "_updates" / "pending_bundle.zip"
+                ok, info = _download_vps_file(
+                    args.monitor_url,
+                    "/api/updates/download",
+                    bundle_dst,
+                    expected_sha256=sha,
+                    user=args.monitor_user,
+                    password=args.monitor_pass,
+                    resolve_ip=args.monitor_resolve_ip,
+                    timeout=120.0,
+                )
+                if not ok:
+                    with update_lock:
+                        update_state = f"下载失败: {info}"
+                        update_dl_active["busy"] = False
+                    print(f"[UPDATER] Download failed for v{ver}: {info}", flush=True)
+                    return
+                meta_obj = {
+                    "version": ver,
+                    "sha256": info,
+                    "bundle_path": str(bundle_dst),
+                    "built_at": str(manifest.get("built_at") or ""),
+                    "notes": str(manifest.get("notes") or ""),
+                    "downloaded_ts": time.time(),
+                }
+                _atomic_write_text(pack_root / "_updates" / "pending_update.json", json.dumps(meta_obj, indent=2, ensure_ascii=False), ignore_errors=False)
+                with update_lock:
+                    pending_update = True
+                    update_state = f"v{ver} 已校验，等待安全切换"
+                    update_dl_active["busy"] = False
+                with upload_cfg_lock:
+                    upload_cfg["pending_update"] = True
+                    upload_cfg["version"] = int(upload_cfg.get("version", 0)) + 1
+                upload_wake.set()
+                print(f"[UPDATER] Bundle v{ver} verified (sha256={info[:12]}). Draining for safe restart ...", flush=True)
+            except Exception as exc:
+                with update_lock:
+                    update_state = f"更新准备失败: {exc}"
+                    update_dl_active["busy"] = False
+
+        threading.Thread(target=_dl_job, daemon=True).start()
+
+    _write_control_cmd(target_reached=False)
+    for wid in range(desired_workers):
+        if wid > 0:
+            time.sleep(1.5)
+        _spawn_worker(wid, desired_workers)
 
     enc_counts: dict[str, int] = {}
-    for _we in worker_encoders:
+    for _we in _refresh_encoder_plan(desired_workers):
         enc_counts[_we] = enc_counts.get(_we, 0) + 1
     enc_plan_str = " + ".join(f"{cnt} {name}" for name, cnt in enc_counts.items())
     actual_encoder_summary = " + ".join(f"{cnt}x{name}" for name, cnt in enc_counts.items())
-    print(f"Started {n_workers} workers ({enc_plan_str}; GL={hw['gl_backend']}). Press Ctrl+C to stop gracefully.")
+    print(f"Started {desired_workers} workers ({enc_plan_str}; GL={hw['gl_backend']}; ver={code_version}). Press Ctrl+C to stop gracefully.")
     metrics_sampler = platform_hw.SystemMetricsSampler()
-    drain_start_ts: float | None = None
+    ledger_cache: dict[str, float] = {}
+    worker_fail_counts: dict[int, int] = {}
+    worker_err_map: dict[int, str] = {}
+    last_preview_b64 = ""
+    exit_code = 0
+
+    def _scan_ledger_totals() -> tuple[int, float]:
+        ldir = out_root / "completed_ledger"
+        if ldir.exists():
+            for fp in ldir.glob(f"{args.pc_id}_ep_*.json"):
+                if fp.name in ledger_cache:
+                    continue
+                try:
+                    rec = json.loads(fp.read_text(encoding="utf-8"))
+                    ledger_cache[fp.name] = _true_sim_hours(rec)
+                except Exception:
+                    continue
+        return len(ledger_cache), sum(ledger_cache.values())
+
     try:
         while not shutdown_event.is_set():
-            alive = 0
-            for i, (wid, p, cfg, child_env) in enumerate(procs):
+            tot_done, tot_hrs = _scan_ledger_totals()
+            target_reached = (tot_hrs >= args.target_hours)
+            _write_control_cmd(target_reached=target_reached)
+
+            # Reap exited workers cleanly
+            stopped_states = {"SCALED_DOWN", "UPLOAD_ONLY", "PAUSED", "UPDATE_DRAINED", "TARGET_REACHED"}
+            effective_desired = 0 if (pending_update or run_mode != "produce_and_upload" or target_reached) else desired_workers
+            for wid in list(procs.keys()):
+                p, cfg, child_env = procs[wid]
                 rc = p.poll()
                 if rc is None:
-                    alive += 1
+                    continue
+                st_f = out_root / "status" / f"{args.pc_id}_w{wid}.json"
+                st_obj = {}
+                if st_f.exists():
+                    try:
+                        st_obj = json.loads(st_f.read_text(encoding="utf-8"))
+                    except (json.JSONDecodeError, OSError):
+                        st_obj = {}
+                w_st = str(st_obj.get("state") or "")
+                if w_st in stopped_states or wid >= effective_desired:
+                    procs.pop(wid, None)
+                    print(f"[SUPERVISOR] Worker {wid} exited cleanly ({w_st or f'rc={rc}'}).", flush=True)
                 else:
-                    # Check if worker finished target
-                    st_f = out_root / "status" / f"{args.pc_id}_w{wid}.json"
-                    st_obj = {}
-                    if st_f.exists():
-                        try:
-                            st_obj = json.loads(st_f.read_text(encoding="utf-8"))
-                        except (json.JSONDecodeError, OSError):
-                            st_obj = {}
-                    if st_obj.get("state") != "TARGET_REACHED":
-                        print(f"[SUPERVISOR] Worker {wid} exited rc={rc}; restarting in 2s ...", flush=True)
-                        if shutdown_event.wait(2.0):
-                            break
-                        np_ = subprocess.Popen(
-                            [sys.executable, str(Path(__file__).resolve()), "--_child-config", json.dumps(cfg)],
-                            env=child_env,
-                        )
-                        procs[i] = (wid, np_, cfg, child_env)
-                        alive += 1
+                    print(f"[SUPERVISOR] Worker {wid} exited rc={rc}; restarting in 2s ...", flush=True)
+                    if shutdown_event.wait(2.0):
+                        break
+                    np_ = subprocess.Popen(
+                        [sys.executable, str(Path(__file__).resolve()), "--_child-config", json.dumps(cfg)],
+                        env=child_env,
+                    )
+                    procs[wid] = (np_, cfg, child_env)
 
             if shutdown_event.is_set():
                 break
 
-            # Aggregate local worker status files & post heartbeat
-            tot_done, tot_fail, tot_hrs, tot_spd = 0, 0, 0.0, 0.0
+            # Immediate stop/scale-down when explicitly requested by monitor
+            if pending_update and update_apply_mode == "immediate" and procs:
+                for wid in list(procs.keys()):
+                    _stop_worker_proc(wid)
+                _clean_incomplete_tmp_dirs()
+            elif apply_mode == "immediate":
+                to_stop = [wid for wid in sorted(procs.keys()) if wid >= effective_desired]
+                if to_stop:
+                    for wid in to_stop:
+                        _stop_worker_proc(wid)
+                    _clean_incomplete_tmp_dirs()
+
+            # Scale up missing slots when running normally
+            if effective_desired > 0:
+                spawned_any = False
+                for wid in range(effective_desired):
+                    if wid not in procs:
+                        if spawned_any:
+                            time.sleep(1.5)
+                        _spawn_worker(wid, effective_desired)
+                        spawned_any = True
+                enc_counts = {}
+                for _we in _refresh_encoder_plan(effective_desired):
+                    enc_counts[_we] = enc_counts.get(_we, 0) + 1
+                actual_encoder_summary = " + ".join(f"{cnt}x{name}" for name, cnt in enc_counts.items())
+
+            # Aggregate local worker status files & ledger totals
+            tot_spd = 0.0
             cur_eps = []
-            prev_b64 = ""
-            last_err_str = ""
-            for wid, _, _, _ in procs:
+            for wid in sorted(procs.keys()):
                 st_f = out_root / "status" / f"{args.pc_id}_w{wid}.json"
                 if st_f.exists():
                     try:
                         s = json.loads(st_f.read_text(encoding="utf-8"))
                     except (json.JSONDecodeError, OSError):
                         continue
-                    tot_done += int(s.get("done_episodes", 0))
-                    tot_fail += int(s.get("failed_episodes", 0))
-                    tot_hrs += float(s.get("camera_hours", 0.0))
+                    worker_fail_counts[wid] = int(s.get("failed_episodes", 0))
                     tot_spd += float(s.get("vid_min_per_hr", 0.0))
                     cur_eps.append(f"W{wid}:{s.get('current_ep','-')}")
                     if s.get("preview_b64"):
-                        prev_b64 = s["preview_b64"]
+                        last_preview_b64 = s["preview_b64"]
                     if s.get("last_error"):
-                        last_err_str = str(s["last_error"])
+                        worker_err_map[wid] = str(s["last_error"])
+                    else:
+                        worker_err_map.pop(wid, None)
+            tot_fail = sum(worker_fail_counts.values())
+            last_err_str = next(iter(worker_err_map.values()), "")
+            tot_done, tot_hrs = _scan_ledger_totals()
+
+            if pending_update:
+                current_txt = f"更新准备中：{update_state}（等待 {len(procs)} 路完成收尾）"
+            elif run_mode == "upload_only":
+                current_txt = f"仅上传模式（停产收尾中：{len(procs)} 路）" if procs else "仅上传模式（已停产，专注上传）"
+            elif run_mode == "paused":
+                current_txt = f"已暂停（等待 {len(procs)} 路收尾）" if procs else "已暂停（生产与上传均暂停）"
+            else:
+                current_txt = " | ".join(cur_eps) if cur_eps else ("等待目标达成" if target_reached else "启动中...")
+
             free_gb = shutil.disk_usage(out_root).free / (1024 ** 3)
+            pending_list, uploaded_local = _scan_pending_upload_packs(out_root)
+            local_up_cnt, local_up_gb = _count_uploaded_local_stats(out_root)
             ready_packs = sorted(p.parent.name for p in (out_root / "ready_to_copy").glob("*_v3/READY.ok")) if (out_root / "ready_to_copy").exists() else []
-            uploaded_local = sum(1 for p in (out_root / "ready_to_copy").glob("*_v3/UPLOADED.ok")) if (out_root / "ready_to_copy").exists() else 0
+            with upload_cfg_lock:
+                eff_upload_target = str(upload_cfg.get("target") or "")
+                eff_delete_after = bool(upload_cfg.get("delete_after_upload", False))
+            if int(upload_state.get("uploaded_deleted", 0)) != int(persisted_up_stats["uploaded_deleted"]):
+                _save_upload_stats()
             uploaded_packs = uploaded_local + int(upload_state.get("uploaded_deleted", 0))
-            pending_uploads = max(0, len(ready_packs) - uploaded_local) if upload_target else 0
+            pending_uploads = len(pending_list) if eff_upload_target else 0
             sys_m = metrics_sampler.sample(
                 gpus=raw_gpus,
                 has_gpu=(hw["vram_mb"] > 0 or hw.get("gpu_count", 0) > 0),
             )
+            up_status = str(upload_state.get("status") or ("idle" if eff_upload_target else "disabled"))
+            up_err_for_hb = str(upload_state.get("last_error") or "") if up_status == "error" else ""
             hb = {
                 "pc_id": args.pc_id,
                 "pc_label": args.pc_label.strip(),
@@ -1836,51 +2451,155 @@ def main() -> None:
                 "robot_type": profile["robot_type"],
                 "robot_id": profile.get("robot_id", ""),
                 "robot_name": profile.get("robot_name", ""),
-                "workers": n_workers,
+                "workers": len(procs),
+                "active_workers": len(procs),
+                "desired_workers": desired_workers,
+                "run_mode": run_mode,
+                "control_revision": control_rev,
+                "code_version": code_version,
+                "can_self_update": can_self_update,
+                "update_state": update_state,
                 "done_episodes": tot_done,
                 "failed_episodes": tot_fail,
                 "ready_packs": len(ready_packs),
-                "upload_target": upload_target,
+                "upload_target": eff_upload_target,
                 "uploaded_packs": uploaded_packs,
                 "pending_uploads": pending_uploads,
+                "upload_status": up_status,
                 "upload_state": upload_state.get("state", ""),
-                "upload_error": upload_state.get("last_error", ""),
+                "upload_notice": upload_state.get("notice", ""),
+                "upload_error": up_err_for_hb,
+                "local_uploaded_packs": local_up_cnt,
+                "local_uploaded_gb": local_up_gb,
+                "last_purge_result": str(persisted_up_stats.get("last_purge_result") or ""),
+                "delete_after_upload": eff_delete_after,
                 "camera_hours": round(tot_hrs, 4),
                 "hours_mode": "sim_1x",
                 "num_cameras": len(profile["cameras"]),
                 "target_hours": args.target_hours,
                 "vid_min_per_hr": round(tot_spd, 1),
                 "free_disk_gb": round(free_gb, 1),
-                "current": " | ".join(cur_eps),
+                "current": current_txt,
                 "last_error": last_err_str,
-                "preview_b64": prev_b64,
+                "preview_b64": last_preview_b64,
                 "started_ts": daemon_start_ts,
                 "ts": time.time(),
             }
             st_pc = out_root / f"status_{args.pc_id}.json"
             _atomic_write_text(st_pc, json.dumps({k: v for k, v in hb.items() if k != "preview_b64"}, indent=2), ignore_errors=True)
             _write_local_status_html(out_root, hb, ready_packs)
+            shared_status_dir = (ROOT / "output_data").resolve()
+            if out_root != shared_status_dir and shared_status_dir.exists():
+                _write_local_status_html(shared_status_dir, hb, ready_packs)
+
+            hb_resp: dict = {}
             _send_heartbeat(
                 args.monitor_url,
                 hb,
                 user=args.monitor_user,
                 password=args.monitor_pass,
                 resolve_ip=args.monitor_resolve_ip,
+                out_response=hb_resp,
             )
 
-            if alive == 0:
-                if upload_target and pending_uploads > 0:
-                    if drain_start_ts is None:
-                        drain_start_ts = time.time()
-                        print(f"[UPLOAD] All workers finished; waiting for {pending_uploads} remaining pack(s) to finish uploading...", flush=True)
-                    if (time.time() - drain_start_ts) <= 1800.0:
-                        if shutdown_event.wait(10.0):
-                            break
-                        continue
-                    print(f"[UPLOAD] Drain timeout (1800s) reached with {pending_uploads} pack(s) still pending; exiting.", flush=True)
+            # Apply remote control policy returned by VPS monitor
+            ctrl = hb_resp.get("control") if isinstance(hb_resp, dict) else None
+            if isinstance(ctrl, dict):
+                new_rev = int(ctrl.get("revision") or 0)
+                new_mode = str(ctrl.get("run_mode") or "produce_and_upload")
+                if new_mode not in ("produce_and_upload", "upload_only", "paused"):
+                    new_mode = "produce_and_upload"
+                raw_w = ctrl.get("workers", "auto")
+                if str(raw_w).strip().lower() in ("", "auto", "none"):
+                    new_desired = max(1, min(SLOT_STRIDE, hw["recommended_workers"] if args.workers == "auto" else int(args.workers)))
+                else:
+                    try:
+                        new_desired = max(1, min(SLOT_STRIDE, int(raw_w)))
+                    except Exception:
+                        new_desired = desired_workers
+                new_apply = "immediate" if str(ctrl.get("apply_mode") or "graceful") == "immediate" else "graceful"
+                t_mode = str(ctrl.get("upload_target_mode") or "local")
+                if t_mode == "disabled":
+                    new_target = ""
+                elif t_mode == "custom":
+                    new_target = str(ctrl.get("upload_target") or "").strip()
+                else:
+                    new_target = local_upload_target
+                new_user = str(ctrl.get("upload_user") or local_upload_user)
+                new_pass = str(ctrl.get("upload_pass") or local_upload_pass)
+                raw_del = ctrl.get("delete_after_upload")
+                new_del = local_delete_after if raw_del is None else bool(raw_del)
+                new_up_paused = (new_mode == "paused")
+
+                if (new_mode != run_mode or new_desired != desired_workers or new_apply != apply_mode or new_rev != control_rev):
+                    print(f"[CONTROL] rev={new_rev} mode={new_mode} workers={new_desired} apply={new_apply}", flush=True)
+                    run_mode = new_mode
+                    desired_workers = new_desired
+                    apply_mode = new_apply
+                    control_rev = new_rev
+                    _write_control_cmd(target_reached=target_reached)
+
+                with upload_cfg_lock:
+                    changed_up = (
+                        new_target != upload_cfg["target"]
+                        or new_user != upload_cfg["user"]
+                        or new_pass != upload_cfg["pass"]
+                        or new_del != upload_cfg["delete_after_upload"]
+                        or new_up_paused != upload_cfg["paused"]
+                    )
+                    if changed_up:
+                        upload_cfg["target"] = new_target
+                        upload_cfg["user"] = new_user
+                        upload_cfg["pass"] = new_pass
+                        upload_cfg["delete_after_upload"] = new_del
+                        upload_cfg["paused"] = new_up_paused
+                        upload_cfg["version"] = int(upload_cfg.get("version", 0)) + 1
+                        print(f"[CONTROL] Upload config updated -> target={new_target or '(disabled)'} paused={new_up_paused}", flush=True)
+                if changed_up:
+                    upload_wake.set()
+
+                # Safe one-click remote purge of local packs that already have BOTH READY.ok AND UPLOADED.ok
+                purge_nonces = ctrl.get("purge_uploaded_nonces") or []
+                if isinstance(purge_nonces, list):
+                    for nonce in purge_nonces:
+                        n_str = str(nonce or "").strip()
+                        if not n_str or n_str in persisted_up_stats["purged_nonces"]:
+                            continue
+                        p_res = _purge_uploaded_local_packs(out_root)
+                        upload_state["uploaded_deleted"] = int(upload_state.get("uploaded_deleted", 0)) + int(p_res["deleted_packs"])
+                        persisted_up_stats["purged_nonces"] = (list(persisted_up_stats["purged_nonces"]) + [n_str])[-50:]
+                        persisted_up_stats["last_purge_result"] = f"已清理 {p_res['deleted_packs']} 包，释放 {p_res['freed_gb']:.2f} GB ({time.strftime('%H:%M:%S')})"
+                        _save_upload_stats()
+                        print(f"[PURGE] {persisted_up_stats['last_purge_result']} (nonce={n_str})", flush=True)
+
+                # Check remote update push (only when running under worker_launcher.py)
+                des_ver = str(ctrl.get("desired_version") or "").strip()
+                update_apply_mode = "immediate" if str(ctrl.get("update_apply_mode") or "graceful") == "immediate" else "graceful"
+                u_manifest = ctrl.get("update_manifest")
+                if des_ver and des_ver != code_version and isinstance(u_manifest, dict):
+                    if str(u_manifest.get("version") or "").strip() == des_ver:
+                        if can_self_update:
+                            _start_update_download(u_manifest)
+                        else:
+                            update_state = f"待更新 v{des_ver}（旧启动方式需重下三合一包）"
+
+            # Apply verified update only once ALL workers are drained and uploader is idle
+            if pending_update and len(procs) == 0 and upload_state.get("status") != "uploading":
+                print("[UPDATER] All workers drained & upload idle. Exiting with code 75 to apply update ...", flush=True)
                 upload_stop.set()
-                print(f"[{args.pc_id}] All workers reached target ({tot_hrs:.2f} h). Exiting cleanly.")
+                upload_wake.set()
+                ut.join(timeout=3.0)
+                exit_code = EXIT_APPLY_UPDATE
                 break
+
+            # Exit only when truly target-reached, in normal produce mode, with NO pending uploads
+            if target_reached and run_mode == "produce_and_upload" and len(procs) == 0 and not pending_update:
+                if not eff_upload_target or pending_uploads == 0:
+                    upload_stop.set()
+                    upload_wake.set()
+                    print(f"[{args.pc_id}] All workers reached target ({tot_hrs:.2f} h). Exiting cleanly.")
+                    break
+
             if shutdown_event.wait(10.0):
                 break
     except KeyboardInterrupt:
@@ -1888,16 +2607,19 @@ def main() -> None:
     finally:
         if shutdown_event.is_set():
             upload_stop.set()
+            upload_wake.set()
             print("\nStopping workers ...", flush=True)
-            for _, p, _, _ in procs:
+            for _, (p, _, _) in list(procs.items()):
                 if p.poll() is None:
                     p.terminate()
-            for _, p, _, _ in procs:
+            for _, (p, _, _) in list(procs.items()):
                 if p.poll() is None:
                     try:
                         p.wait(timeout=5.0)
                     except subprocess.TimeoutExpired:
                         p.kill()
+    if exit_code:
+        raise SystemExit(exit_code)
 
 
 if __name__ == "__main__":

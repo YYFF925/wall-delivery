@@ -169,9 +169,9 @@ class DynamicSurfaceWall3D:
         else:
             self.raw, self.sprayed, self.finished = _generate_putty_textures(self.w, self.h, seed)
             self.current = self.raw.copy()
-            # Putty spray fan (74 cm wide matching dual blade; smooth vertical fan covering floor to ceiling)
+            # Putty spray fan (74 cm wide matching dual blade; tight 10 cm half-height around true nozzle ray hit)
             self.ru_spray = max(12, int(round(0.37 * px_u)))
-            self.rz_spray = max(8, int(round(0.16 * px_z)))
+            self.rz_spray = max(6, int(round(0.10 * px_z)))
             zz, uu = np.mgrid[-self.rz_spray : self.rz_spray + 1, -self.ru_spray : self.ru_spray + 1].astype(np.float32)
             dist = ((uu / max(self.ru_spray * 0.82, 1.0)) ** 4) + ((zz / max(self.rz_spray * 0.72, 1.0)) ** 2)
             amp = 0.72 * max(0.35, sweep_speed / 0.35)
@@ -644,23 +644,16 @@ def _plan_putty_attempt(
     t_scale = 0.85 if smoke_mode else float(np.clip(rng.uniform(0.92, 1.15), 0.85, 1.35))
 
     lower_lift, upper_lift = float(profile["lift_bounds"][0]), float(profile["lift_bounds"][1])
-    z_lo = float(profile.get("z_lower_range", [0.32, 1.62])[0])
-    z_spray_hi = float(profile.get("z_upper_range", [1.56, 2.96])[1])
-    z_scrape_hi = min(z_spray_hi, 2.92)
-    z_scrape_lo = z_lo
+    z_lo = float(profile.get("z_lower_range", [0.30, 1.62])[0])
+    z_down_hi = float(profile.get("z_upper_range", [1.56, 2.96])[1])
+    z_up_hi = min(z_down_hi, 2.92)
     z_flip_hi = 2.65
-    z_flip_lo = 0.60
     stow_z = 1.06
+    z_flip_lo = stow_z
+    low_ret_dn = 0.08
 
     def _putty_lift(z: float) -> float:
         return float(np.clip((z - 1.00) * 0.625, lower_lift, upper_lift))
-
-    def _spray_pitch_deg(z: float) -> float:
-        if z < 0.65:
-            return -18.0 * (1.0 - _smoothstep((z - z_lo) / max(0.65 - z_lo, 0.05)))
-        if z > 2.45:
-            return 22.0 * _smoothstep((z - 2.45) / max(z_spray_hi - 2.45, 0.05))
-        return 0.0
 
     R_w2w = wall.R_wall_to_world
     data = mujoco.MjData(model)
@@ -763,84 +756,107 @@ def _plan_putty_attempt(
         us = np.linspace(u_lo, u_hi, n_cols) if start_left else np.linspace(u_hi, u_lo, n_cols)
         lv_flip_hi = _putty_lift(z_flip_hi)
         lv_flip_lo = _putty_lift(z_flip_lo)
-        last_pose = (safe_dn, float(us[0]), 0.48, 0.0, 0.0)
+        n_flip = max(24, int(round(1.5 * t_scale * FPS)))
+        last_pose = (safe_dn, float(us[0]), z_flip_lo, 0.0, 0.0)
         for ci, u_col in enumerate(us):
             uu = float(u_col)
-            p_lo_pitch = _spray_pitch_deg(z_lo)
-            p_hi_pitch = _spray_pitch_deg(z_spray_hi)
-            p_sp0 = (spray_dn, uu, z_lo, p_lo_pitch, 0.0)
-            p_sp1 = (spray_dn, uu, z_spray_hi, p_hi_pitch, 0.0)
             if ci > 0:
-                cur_arm = _move_cart(u_base, steer, drive, last_pose, (safe_dn, uu, 0.48, 0.0, 0.0), int(round(step_time * FPS)), f"{bl}_shift", cur_arm)
-            cur_arm = _move_cart(u_base, steer, drive, (safe_dn, uu, 0.48, 0.0, 0.0), p_sp0, int(round(0.9 * t_scale * FPS)), f"{bl}_spray_in", cur_arm)
+                cur_arm = _move_cart(u_base, steer, drive, last_pose, (safe_dn, uu, z_flip_lo, 0.0, 0.0), int(round(step_time * FPS)), f"{bl}_shift", cur_arm)
 
-            nw = max(24, int(round((abs(z_spray_hi - z_lo) / sweep_speed) * FPS)))
-            for k in range(nw):
-                s = k / max(1, nw - 1)
-                zz = _lerp(z_lo, z_spray_hi, s)
-                lv = _putty_lift(zz)
-                pd = _spray_pitch_deg(zz)
-                ph_tag = f"{bl}_{'lower' if zz < 1.58 else 'upper'}_spray"
-                cur_arm, pe, re = _ik_at(u_base, lv, spray_dn, uu, zz, pd, 0.0, cur_arm)
-                _rec(u_base, steer, drive, lv, cur_arm, 1, ph_tag, pe, re)
-
-            # Retract to safe ceiling-clear height (z_flip_hi=2.65 -> blade tip max 3.02m < 3.16m) and flip 0° -> ±180°
-            p_ret_hi = (safe_dn, uu, z_flip_hi, 0.0, 0.0)
-            cur_arm = _move_cart(u_base, steer, drive, p_sp1, p_ret_hi, int(round(1.1 * t_scale * FPS)), f"{bl}_retract", cur_arm)
-            n_flip = max(24, int(round(1.5 * t_scale * FPS)))
+            # 1. Flip 0° -> -180° HIGH above the front deck at z_flip_lo=1.06m so cyan nozzle is ABOVE and dual blade is BELOW.
+            #    CRITICAL: always use roll=-180° (NOT +180°) because Joint_06's y=-0.051m offset shifts required arm_j6 by +4.7°
+            #    at steep -62° pitch; +180° clips the +180° limit (rot=4.68°), while -180° moves inward to -175.3° (rot=0.012°).
+            roll_flip_deg = -180.0
             q_f0 = cur_arm.copy()
-            q_f1 = cur_arm.copy()
-            flip_dir = 1.0 if q_f0[5] <= 0.0 else -1.0
-            q_f1[5] = np.clip(q_f0[5] + flip_dir * math.pi, -3.14159, 3.14159)
-            roll_flip_deg = 180.0 if flip_dir > 0 else -180.0
-            p_flip_hi = (safe_dn, uu, z_flip_hi, 0.0, roll_flip_deg)
+            q_f_seed = q_f0.copy()
+            q_f_seed[5] = -math.pi
+            q_f1, _, _ = _ik_at(u_base, lv_flip_lo, safe_dn, uu, z_flip_lo, 0.0, roll_flip_deg, q_f_seed)
             for k in range(1, n_flip + 1):
                 s = _smoothstep(k / n_flip)
                 cur_arm = _lerp_vec(q_f0, q_f1, s)
-                _rec(u_base, steer, drive, lv_flip_hi, cur_arm, 0, f"{bl}_flip_180")
-            p_safe_sc_hi = (safe_dn, uu, z_scrape_hi, 0.0, roll_flip_deg)
-            p_bl_hi = (blade_dn, uu, z_scrape_hi, 0.0, roll_flip_deg)
-            cur_arm = _move_cart(u_base, steer, drive, p_flip_hi, p_safe_sc_hi, int(round(0.8 * t_scale * FPS)), f"{bl}_scrape_up", cur_arm)
-            cur_arm = _move_cart(u_base, steer, drive, p_safe_sc_hi, p_bl_hi, int(round(0.8 * t_scale * FPS)), f"{bl}_scrape_in", cur_arm)
+                _rec(u_base, steer, drive, lv_flip_lo, cur_arm, 0, f"{bl}_flip_180")
 
-            # Dual-blade scrape return pass (z_scrape_hi -> z_scrape_lo, parallel flush contact)
-            nw_sc = max(24, int(round((abs(z_scrape_hi - z_scrape_lo) / sweep_speed) * FPS)))
-            for k in range(nw_sc):
-                s = k / max(1, nw_sc - 1)
-                zz = _lerp(z_scrape_hi, z_scrape_lo, s)
+            # 2. Forward over the z=0.729m deck at low_ret_dn=0.08, pitch down into real-machine baseboard start pose
+            #    (d_n=0.26, z_tcp=0.14, pitch=-62°, roll=-180°): nozzle aims down into wall-floor corner (hit_z≈0.042m)
+            z_flush_lo = 0.38
+            p_flip_lo = (safe_dn, uu, z_flip_lo, 0.0, roll_flip_deg)
+            p_over_deck = (low_ret_dn, uu, 0.92, 0.0, roll_flip_deg)
+            p_low_pre = (0.14, uu, 0.46, -25.0, roll_flip_deg)
+            p_bot_start = (0.26, uu, 0.14, -62.0, roll_flip_deg)
+            cur_arm = _move_cart(u_base, steer, drive, p_flip_lo, p_over_deck, int(round(1.2 * t_scale * FPS)), f"{bl}_over_deck", cur_arm)
+            cur_arm = _move_cart(u_base, steer, drive, p_over_deck, p_low_pre, int(round(1.2 * t_scale * FPS)), f"{bl}_spray_down", cur_arm)
+            cur_arm = _move_cart(u_base, steer, drive, p_low_pre, p_bot_start, int(round(1.0 * t_scale * FPS)), f"{bl}_spray_in", cur_arm)
+
+            # 3a. Bottom-corner downward spray & smooth pitch-up into flush wall contact (mode=1, roll=-180°)
+            nw_bot = max(48, int(round((0.52 / sweep_speed) * FPS)))
+            for k in range(nw_bot):
+                f = k / max(1, nw_bot - 1)
+                dn_k = _lerp(0.26, blade_dn, f)
+                zz = _lerp(0.14, z_flush_lo, f)
+                pd = _lerp(-62.0, 0.0, f)
                 lv = _putty_lift(zz)
-                ph_tag = f"{bl}_{'upper' if zz >= 1.58 else 'lower'}_scrape"
-                cur_arm, pe, re = _ik_at(u_base, lv, blade_dn, uu, zz, 0.0, roll_flip_deg, cur_arm)
-                _rec(u_base, steer, drive, lv, cur_arm, 2, ph_tag, pe, re)
+                cur_arm, pe, re = _ik_at(u_base, lv, dn_k, uu, zz, pd, roll_flip_deg, cur_arm)
+                _rec(u_base, steer, drive, lv, cur_arm, 1, f"{bl}_lower_spray", pe, re)
 
-            # Retract to safe floor-clear height (z_flip_lo=0.60 -> blade tip min 0.23m > 0.04m) and flip ±180° -> 0°
-            p_bl_lo = (blade_dn, uu, z_scrape_lo, 0.0, roll_flip_deg)
-            p_ret_lo_f = (safe_dn, uu, z_flip_lo, 0.0, roll_flip_deg)
-            cur_arm = _move_cart(u_base, steer, drive, p_bl_lo, p_ret_lo_f, int(round(1.1 * t_scale * FPS)), f"{bl}_retract", cur_arm)
+            # 3b. Upward flush spray + pre-scrape pass (blade flush at d_n=0.022m, nozzle ABOVE, roll=-180°)
+            nw = max(24, int(round((abs(z_up_hi - z_flush_lo) / sweep_speed) * FPS)))
+            for k in range(1, nw):
+                s = k / max(1, nw - 1)
+                zz = _lerp(z_flush_lo, z_up_hi, s)
+                lv = _putty_lift(zz)
+                ph_tag = f"{bl}_{'lower' if zz < 1.58 else 'upper'}_spray"
+                cur_arm, pe, re = _ik_at(u_base, lv, blade_dn, uu, zz, 0.0, roll_flip_deg, cur_arm)
+                _rec(u_base, steer, drive, lv, cur_arm, 1, ph_tag, pe, re)
+
+            # 4. Retract to safe ceiling-clear height (z_flip_hi=2.65 -> blade tip max 3.02m < 3.16m) and flip -180° -> 0°
+            p_up1 = (blade_dn, uu, z_up_hi, 0.0, roll_flip_deg)
+            p_ret_hi = (safe_dn, uu, z_flip_hi, 0.0, roll_flip_deg)
+            cur_arm = _move_cart(u_base, steer, drive, p_up1, p_ret_hi, int(round(1.1 * t_scale * FPS)), f"{bl}_retract", cur_arm)
             q_b0 = cur_arm.copy()
-            q_b1 = cur_arm.copy()
-            q_b1[5] = np.clip(q_b0[5] - flip_dir * math.pi, -3.14159, 3.14159)
+            q_b_seed = q_b0.copy()
+            q_b_seed[5] = 0.0
+            q_b1, _, _ = _ik_at(u_base, lv_flip_hi, safe_dn, uu, z_flip_hi, 0.0, 0.0, q_b_seed)
             for k in range(1, n_flip + 1):
                 s = _smoothstep(k / n_flip)
                 cur_arm = _lerp_vec(q_b0, q_b1, s)
-                _rec(u_base, steer, drive, lv_flip_lo, cur_arm, 0, f"{bl}_flip_0")
-            last_pose = (safe_dn, uu, z_flip_lo, 0.0, 0.0)
+                _rec(u_base, steer, drive, lv_flip_hi, cur_arm, 0, f"{bl}_flip_0")
+
+            # 5. Rise to z_down_hi=2.96 & press flush (dual blade ABOVE, cyan nozzle BELOW, roll=0°)
+            p_flip_hi = (safe_dn, uu, z_flip_hi, 0.0, 0.0)
+            p_safe_sc_hi = (safe_dn, uu, z_down_hi, 0.0, 0.0)
+            p_bl_hi = (blade_dn, uu, z_down_hi, 0.0, 0.0)
+            cur_arm = _move_cart(u_base, steer, drive, p_flip_hi, p_safe_sc_hi, int(round(0.8 * t_scale * FPS)), f"{bl}_scrape_up", cur_arm)
+            cur_arm = _move_cart(u_base, steer, drive, p_safe_sc_hi, p_bl_hi, int(round(0.8 * t_scale * FPS)), f"{bl}_scrape_in", cur_arm)
+
+            # 6. Downward finish-scrape pass (z_down_hi=2.96 -> z_lo=0.30, blade flush, roll=0°)
+            nw_sc = max(24, int(round((abs(z_down_hi - z_lo) / sweep_speed) * FPS)))
+            for k in range(nw_sc):
+                s = k / max(1, nw_sc - 1)
+                zz = _lerp(z_down_hi, z_lo, s)
+                lv = _putty_lift(zz)
+                ph_tag = f"{bl}_{'upper' if zz >= 1.58 else 'lower'}_scrape"
+                cur_arm, pe, re = _ik_at(u_base, lv, blade_dn, uu, zz, 0.0, 0.0, cur_arm)
+                _rec(u_base, steer, drive, lv, cur_arm, 2, ph_tag, pe, re)
+
+            # 7. Retract at bottom to low_ret_dn=0.08 in front of deck (already roll=0° for clean stow/crab-move)
+            p_bl_lo = (blade_dn, uu, z_lo, 0.0, 0.0)
+            p_ret_lo = (low_ret_dn, uu, 0.46, 0.0, 0.0)
+            cur_arm = _move_cart(u_base, steer, drive, p_bl_lo, p_ret_lo, int(round(0.9 * t_scale * FPS)), f"{bl}_retract", cur_arm)
+            last_pose = p_ret_lo
         return cur_arm, last_pose
 
     def _unfold_to_bay(u_base: float, steer: float, drive: float, u_target: float, cur_arm: np.ndarray, ph: str) -> np.ndarray:
         p_st = (stow_dn, u_base, stow_z, 0.0, 0.0)
-        p_over = (safe_dn, u_target, 0.88, 0.0, 0.0)
-        p_dn = (safe_dn, u_target, 0.48, 0.0, 0.0)
-        cur_arm = _move_cart(u_base, steer, drive, p_st, p_over, int(round(1.8 * t_scale * FPS)), ph, cur_arm)
-        cur_arm = _move_cart(u_base, steer, drive, p_over, p_dn, int(round(1.4 * t_scale * FPS)), ph, cur_arm)
+        p_hi = (safe_dn, u_target, z_flip_lo, 0.0, 0.0)
+        cur_arm = _move_cart(u_base, steer, drive, p_st, p_hi, int(round(1.6 * t_scale * FPS)), ph, cur_arm)
         return cur_arm
 
     def _stow_from_bay(u_base: float, steer: float, drive: float, p_bay_ret: tuple, cur_arm: np.ndarray, ph: str) -> np.ndarray:
         p_st = (stow_dn, u_base, stow_z, 0.0, 0.0)
         if p_bay_ret[2] < 0.88:
-            p_up = (safe_dn, p_bay_ret[1], 0.90, 0.0, 0.0)
+            p_up = (low_ret_dn, p_bay_ret[1], 0.92, 0.0, 0.0)
             cur_arm = _move_cart(u_base, steer, drive, p_bay_ret, p_up, int(round(1.6 * t_scale * FPS)), ph, cur_arm)
-            cur_arm = _move_cart(u_base, steer, drive, p_up, p_st, int(round(2.8 * t_scale * FPS)), ph, cur_arm)
+            cur_arm = _move_cart(u_base, steer, drive, p_up, p_st, int(round(2.4 * t_scale * FPS)), ph, cur_arm)
         else:
             cur_arm = _move_cart(u_base, steer, drive, p_bay_ret, p_st, int(round(4.4 * t_scale * FPS)), ph, cur_arm)
         return cur_arm

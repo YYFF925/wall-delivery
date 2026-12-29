@@ -7,10 +7,17 @@ behind Nginx + systemd (zero pip dependencies, stdlib Python 3 only).
 from __future__ import annotations
 
 import shutil
+import sys
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+PROD_DIR = Path(__file__).resolve().parent
+if str(PROD_DIR) not in sys.path:
+    sys.path.insert(0, str(PROD_DIR))
+
+import build_update_bundle
+
 DIST_DIR = ROOT / "dist"
 OUT_DIR = DIST_DIR / "kelan_monitor_vps"
 OUT_ZIP = DIST_DIR / "kelan_monitor_vps.zip"
@@ -31,6 +38,19 @@ def main() -> None:
     srv_src = (ROOT / "scripts" / "production" / "monitor_server.py").read_text(encoding="utf-8")
     _write_lf(OUT_DIR / "monitor_server.py", srv_src)
 
+    # 1b. Embed latest lightweight worker hot-update bundle directly inside this single VPS package!
+    upd_stage = OUT_DIR / "_upd_stage"
+    upd_dir = OUT_DIR / "updates"
+    upd_dir.mkdir(parents=True, exist_ok=True)
+    bpath, mpath, manifest = build_update_bundle.build_bundle(out_dir=upd_stage)
+    shutil.copy2(bpath, upd_dir / "bundle.zip")
+    shutil.copy2(mpath, upd_dir / "manifest.json")
+    shutil.rmtree(upd_stage, ignore_errors=True)
+    upd_ver = str(manifest["version"])
+    upd_sha = str(manifest["sha256"])
+    upd_kb = float(manifest["size_bytes"]) / 1024.0
+    upd_files = int(manifest["file_count"])
+
     # 2. systemd unit
     service = """[Unit]
 Description=kelan Wall Delivery 2000h Cluster Monitor
@@ -42,7 +62,7 @@ WorkingDirectory=/opt/kelan
 Environment=PYTHONUNBUFFERED=1
 Environment=MONITOR_USER=kelan
 Environment=MONITOR_PASS=kelan@123
-ExecStart=/usr/bin/python3 /opt/kelan/monitor_server.py --host 127.0.0.1 --port 8765 --goal-hours 2000 --state-file /opt/kelan/cluster_state.json --snapshot-html /opt/kelan/cluster_dashboard.html
+ExecStart=/usr/bin/python3 /opt/kelan/monitor_server.py --host 127.0.0.1 --port 8765 --goal-hours 2000 --state-file /opt/kelan/cluster_state.json --snapshot-html /opt/kelan/cluster_dashboard.html --control-file /opt/kelan/cluster_control.json --updates-dir /opt/kelan/updates
 Restart=always
 RestartSec=3
 
@@ -56,7 +76,7 @@ WantedBy=multi-user.target
     listen 80;
     server_name qiangmian.feiron.top;
 
-    client_max_body_size 10m;
+    client_max_body_size 50m;
 
     location /healthz {
         proxy_pass http://127.0.0.1:8765/healthz;
@@ -73,7 +93,7 @@ WantedBy=multi-user.target
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header Authorization $http_authorization;
         proxy_pass_header Authorization;
-        proxy_read_timeout 30s;
+        proxy_read_timeout 120s;
     }
 }
 """
@@ -91,8 +111,18 @@ command -v python3 >/dev/null || { echo "ERROR: python3 not found"; exit 1; }
 command -v nginx >/dev/null || { echo "ERROR: nginx not found"; exit 1; }
 
 sudo mkdir -p "$APP_DIR"
+sudo mkdir -p "$APP_DIR/updates"
 sudo cp "$SRC_DIR/monitor_server.py" "$APP_DIR/monitor_server.py"
 sudo chmod 755 "$APP_DIR/monitor_server.py"
+
+if [ -f "$SRC_DIR/updates/bundle.zip" ] && [ -f "$SRC_DIR/updates/manifest.json" ]; then
+    sudo cp "$SRC_DIR/updates/bundle.zip" "$APP_DIR/updates/bundle.zip.new"
+    sudo mv -f "$APP_DIR/updates/bundle.zip.new" "$APP_DIR/updates/bundle.zip"
+    sudo cp "$SRC_DIR/updates/manifest.json" "$APP_DIR/updates/manifest.json.new"
+    sudo mv -f "$APP_DIR/updates/manifest.json.new" "$APP_DIR/updates/manifest.json"
+    sudo chmod 644 "$APP_DIR/updates/bundle.zip" "$APP_DIR/updates/manifest.json"
+    echo "Embedded worker update bundle installed -> /opt/kelan/updates/"
+fi
 
 sudo cp "$SRC_DIR/kelan.service" /etc/systemd/system/kelan.service
 sudo systemctl daemon-reload
@@ -114,6 +144,7 @@ sudo systemctl --no-pager --full status kelan.service | head -n 12
 echo ""
 echo "Local health check: $(curl -fsS http://127.0.0.1:8765/healthz || echo FAIL)"
 echo "Auth check (expect 401): $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8765/)"
+echo "Update manifest: $(curl -fsS -u kelan:kelan@123 http://127.0.0.1:8765/api/updates/manifest || echo FAIL)"
 echo ""
 echo "Next (optional HTTPS via Let's Encrypt):"
 echo "  sudo certbot --nginx -d qiangmian.feiron.top"
@@ -121,46 +152,56 @@ echo "Login: kelan / kelan@123"
 """
     _write_lf(OUT_DIR / "install_vps.sh", install_sh)
 
-    # 5. Concise deployment README for VPS assistant
-    readme = """# kelan 墙面交付集群总控服务 — VPS 极简部署包
+    # 5. Self-contained deployment README written DIRECTLY for the VPS assistant
+    readme = f"""# 给 VPS 助手的部署说明 — kelan 总控 + 工作机热更新一体包（v{upd_ver}）
 
-零第三方依赖（仅需系统自带 `python3` + `nginx` + `systemd`），压缩包仅约 6 KB。
+本压缩包**已内置**新版总控服务端 **和** 工作机热更新包（无需用户再额外传第二个文件）。
+请直接按下方命令执行升级即可。
 
-## 包含文件
-- `monitor_server.py` — 看板主程序（HTTP Basic Auth：`kelan` / `kelan@123`，`/healthz` 免鉴权，5 秒无闪烁刷新，灯箱放大，明暗切换，静态快照 `/opt/kelan/cluster_dashboard.html`）
-- `kelan.service` — systemd 守护进程配置（监听 `127.0.0.1:8765`，开机自启，崩溃自动拉起）
-- `nginx_qiangmian.feiron.top.conf` — Nginx 反向代理配置（域名 `qiangmian.feiron.top`，转发 `Authorization` 头，`client_max_body_size 10m`）
-- `install_vps.sh` — 一键部署脚本
+## 安全保证（必读）
+1. **绝对不要删除或覆盖** `/opt/kelan/cluster_*.json`（历史节点状态、图表时序、硬盘权威汇总、远程控制策略）。
+2. `install_vps.sh` 只会更新 `monitor_server.py`、`kelan.service`、`nginx` 配置和 `/opt/kelan/updates/`，**不会碰任何历史 JSON 数据**。
+3. 本次升级对当前正在运行的**旧版工作机 100% 兼容、零中断**（旧机照常上报心跳、照常生产和上传）。
+4. 本次更新**不会自动重启任何工作机**；更新包放入 `/opt/kelan/updates/` 后，需用户在网页端主动点击「推送更新」才会下发给工作机。
 
-## 一键部署步骤（供 VPS 助手执行）
+## 一键升级 / 首次部署命令
 ```bash
-unzip kelan_monitor_vps.zip -d /tmp/kelan_deploy
+rm -rf /tmp/kelan_deploy && mkdir -p /tmp/kelan_deploy
+unzip -o kelan_monitor_vps.zip -d /tmp/kelan_deploy
 cd /tmp/kelan_deploy/kelan_monitor_vps
 chmod +x install_vps.sh
 sudo ./install_vps.sh
 ```
 
-## 开启 HTTPS（推荐）
+> 若域名 `qiangmian.feiron.top` 尚未开启 HTTPS，可继续执行：`sudo certbot --nginx -d qiangmian.feiron.top`（已开启则跳过）。
+
+## 部署后验收命令（请全部执行并回报结果）
 ```bash
-sudo certbot --nginx -d qiangmian.feiron.top
+# 1. 服务状态
+sudo systemctl is-active kelan.service
+
+# 2. 健康检查（期望返回 200 ok）
+curl -fsS https://qiangmian.feiron.top/healthz && echo ""
+
+# 3. 未鉴权访问看板（期望返回 401）
+curl -s -o /dev/null -w '%{{http_code}}\\n' https://qiangmian.feiron.top/
+
+# 4. 校验内置工作机热更新包清单（期望返回 version={upd_ver}）
+curl -fsS -u kelan:kelan@123 https://qiangmian.feiron.top/api/updates/manifest && echo ""
 ```
-> 工作机打包配置默认上报 `https://qiangmian.feiron.top`；若暂未签证书，工作机端已内置一次自动 `http://` 回退，不影响上报。
 
-## 验收命令
-```bash
-# 健康检查（应返回 200 ok）
-curl -i https://qiangmian.feiron.top/healthz
-
-# 未带密码访问看板（应返回 401）
-curl -s -o /dev/null -w '%{http_code}\n' https://qiangmian.feiron.top/
-
-# 带账号密码访问状态 API（应返回 200 JSON）
-curl -u kelan:kelan@123 https://qiangmian.feiron.top/api/status
-```
+## 本版内置内容
+- `monitor_server.py`：零依赖总控服务端，新增：
+  - 全局 / 单机远程热控（运行模式、Worker 并发数、上传地址热切换、上传后自动删本地包开关）
+  - **一键主动删除已上传本地包**（全局或单机，严格仅删除同时含 `READY.ok` 与 `UPLOADED.ok` 的目录）
+  - 上传服务未运行时显示**黄色温和警告**（不标红、不超时、本地队列无限等待）
+  - VPS 更新包托管与灰度推送 API（`/api/updates/*`）
+- `updates/bundle.zip`（**{upd_kb:.1f} KB**，{upd_files} 个文件，版本 `v{upd_ver}`，SHA-256 `{upd_sha}`）
+- `updates/manifest.json`（更新清单，已自动随脚本部署到 `/opt/kelan/updates/manifest.json`）
 
 ## 访问信息
-- 浏览器访问：`https://qiangmian.feiron.top`
-- 用户名：`kelan`
+- 看板地址：`https://qiangmian.feiron.top`
+- 账号：`kelan`
 - 密码：`kelan@123`
 - 常用运维：`sudo systemctl status kelan` / `sudo journalctl -u kelan -f`
 """

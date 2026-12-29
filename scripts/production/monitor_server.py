@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import hmac
 import html as html_lib
 import json
@@ -22,6 +23,7 @@ import signal
 import socket
 import threading
 import time
+import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -38,10 +40,207 @@ _METRICS: dict = {"cluster": [], "nodes": {}}
 _METRICS_RETENTION_S = 48 * 3600
 _METRICS_SAMPLE_S = 30.0
 _LAST_METRIC_TS = 0.0
+_CONTROL_FILE: Path | None = None
+_UPDATES_DIR: Path | None = None
+_MAX_UPDATE_BYTES = 50 * 1024 * 1024
+_ALLOWED_UPDATE_PREFIXES = ("scripts/", "configs/", "assets/")
+_ALLOWED_UPDATE_EXACT = {"VERSION.json"}
+_FORBIDDEN_UPDATE_PREFIXES = ("output_data/", "outputs/", "runtime/", "_updates/", "collected_packs/")
+_FORBIDDEN_UPDATE_EXACT = {"machine_config.json"}
+
+
+def _default_control() -> dict:
+    return {
+        "revision": 0,
+        "global": {
+            "run_mode": "produce_and_upload",
+            "workers": "auto",
+            "upload_target_mode": "local",
+            "upload_target": "",
+            "upload_user": "kelan",
+            "upload_pass": "kelan@123",
+            "delete_after_upload": None,
+            "apply_mode": "graceful",
+            "desired_version": "",
+            "update_apply_mode": "graceful",
+            "purge_uploaded_nonce": "",
+        },
+        "nodes": {},
+    }
+
+
+_CONTROL: dict = _default_control()
 _AUTH_USER = ""
 _AUTH_PASS = ""
 _MAX_HEARTBEAT_BYTES = 5 * 1024 * 1024
 _SERVER_START_TS = time.time()
+
+
+def _is_safe_update_member(member_name: str) -> bool:
+    if not member_name or "\\" in member_name:
+        return False
+    norm = member_name.replace("\\", "/")
+    if norm.startswith("/") or norm.endswith("/") or ":" in norm:
+        return False
+    parts = norm.split("/")
+    if any(p in ("", ".", "..") for p in parts):
+        return False
+    if norm in _FORBIDDEN_UPDATE_EXACT or any(norm.startswith(fp) for fp in _FORBIDDEN_UPDATE_PREFIXES):
+        return False
+    if norm in _ALLOWED_UPDATE_EXACT:
+        return True
+    return any(norm.startswith(ap) for ap in _ALLOWED_UPDATE_PREFIXES)
+
+
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        while True:
+            chunk = f.read(1024 * 1024)
+            if not chunk:
+                break
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _validate_update_zip(zip_path: Path) -> tuple[bool, str, str]:
+    """Verify ZIP integrity + strict whitelist paths. Returns (ok, err_or_ver, zip_version)."""
+    try:
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            bad = zf.testzip()
+            if bad is not None:
+                return False, f"ZIP CRC 损坏: {bad}", ""
+            count = 0
+            zip_ver = ""
+            for info in zf.infolist():
+                if info.is_dir():
+                    continue
+                if not _is_safe_update_member(info.filename):
+                    return False, f"包含禁止路径: {info.filename}", ""
+                count += 1
+                if info.filename.replace("\\", "/") == "VERSION.json":
+                    try:
+                        vobj = json.loads(zf.read(info).decode("utf-8"))
+                        zip_ver = str(vobj.get("version") or "").strip()
+                    except Exception:
+                        pass
+            if count == 0:
+                return False, "更新包为空", ""
+            return True, str(count), zip_ver
+    except Exception as exc:
+        return False, f"无效 ZIP 文件: {exc}", ""
+
+
+def _read_update_manifest() -> dict | None:
+    if _UPDATES_DIR is None:
+        return None
+    mf = _UPDATES_DIR / "manifest.json"
+    bf = _UPDATES_DIR / "bundle.zip"
+    if not mf.is_file() or not bf.is_file():
+        return None
+    try:
+        obj = json.loads(mf.read_text(encoding="utf-8"))
+        if isinstance(obj, dict) and obj.get("version") and obj.get("sha256"):
+            return obj
+    except Exception:
+        pass
+    return None
+
+
+def _save_control_unlocked() -> None:
+    if _CONTROL_FILE is None:
+        return
+    try:
+        _CONTROL_FILE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = _CONTROL_FILE.with_name(_CONTROL_FILE.name + ".tmp")
+        tmp.write_text(json.dumps(_CONTROL, indent=2, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, _CONTROL_FILE)
+    except Exception:
+        pass
+
+
+def _sanitize_control_patch(patch: dict, allow_none: bool = False) -> dict:
+    out: dict = {}
+    if "run_mode" in patch:
+        v = patch["run_mode"]
+        if v is None and allow_none:
+            out["run_mode"] = None
+        elif str(v) in ("produce_and_upload", "upload_only", "paused"):
+            out["run_mode"] = str(v)
+    if "workers" in patch:
+        v = patch["workers"]
+        if v is None and allow_none:
+            out["workers"] = None
+        elif str(v).strip().lower() in ("auto", ""):
+            out["workers"] = "auto"
+        else:
+            try:
+                out["workers"] = str(max(1, min(16, int(v))))
+            except Exception:
+                pass
+    if "upload_target_mode" in patch:
+        v = patch["upload_target_mode"]
+        if v is None and allow_none:
+            out["upload_target_mode"] = None
+        elif str(v) in ("local", "custom", "disabled"):
+            out["upload_target_mode"] = str(v)
+    if "upload_target" in patch:
+        v = patch["upload_target"]
+        out["upload_target"] = None if (v is None and allow_none) else str(v or "").strip()
+    if "upload_user" in patch:
+        v = patch["upload_user"]
+        out["upload_user"] = None if (v is None and allow_none) else str(v or "").strip()
+    if "upload_pass" in patch:
+        v = patch["upload_pass"]
+        out["upload_pass"] = None if (v is None and allow_none) else str(v or "")
+    if "delete_after_upload" in patch:
+        v = patch["delete_after_upload"]
+        if v is None or v == "":
+            out["delete_after_upload"] = None
+        elif isinstance(v, bool):
+            out["delete_after_upload"] = v
+        elif str(v).lower() in ("true", "1"):
+            out["delete_after_upload"] = True
+        elif str(v).lower() in ("false", "0"):
+            out["delete_after_upload"] = False
+    if "apply_mode" in patch:
+        v = patch["apply_mode"]
+        if v is None and allow_none:
+            out["apply_mode"] = None
+        elif str(v) in ("graceful", "immediate"):
+            out["apply_mode"] = str(v)
+    if "desired_version" in patch:
+        v = patch["desired_version"]
+        out["desired_version"] = None if (v is None and allow_none) else str(v or "").strip()
+    if "update_apply_mode" in patch:
+        v = patch["update_apply_mode"]
+        if v is None and allow_none:
+            out["update_apply_mode"] = None
+        elif str(v) in ("graceful", "immediate"):
+            out["update_apply_mode"] = str(v)
+    return out
+
+
+def _effective_control_for_node(pc_id: str) -> dict:
+    with _LOCK:
+        g_cfg = _CONTROL.get("global") or _default_control()["global"]
+        eff = dict(g_cfg)
+        ov = (_CONTROL.get("nodes") or {}).get(pc_id) or {}
+        for k, v in ov.items():
+            if v is not None:
+                eff[k] = v
+        nonces: list[str] = []
+        for cand in (g_cfg.get("purge_uploaded_nonce"), ov.get("purge_uploaded_nonce")):
+            cs = str(cand or "").strip()
+            if cs and cs not in nonces:
+                nonces.append(cs)
+        eff["purge_uploaded_nonces"] = nonces
+        eff["revision"] = int(_CONTROL.get("revision", 0))
+        eff["has_override"] = bool(any(v is not None for v in ov.values()))
+    manifest = _read_update_manifest()
+    if manifest:
+        eff["update_manifest"] = manifest
+    return eff
 
 
 def _node_cam_mult(n: dict) -> int:
@@ -267,6 +466,7 @@ def _build_snapshot_payload() -> dict:
     with _LOCK:
         nodes = {k: dict(v) for k, v in sorted(_NODES.items(), key=lambda x: x[0])}
         st_copy = dict(_STORAGE) if _has_storage() else None
+        ctrl_copy = json.loads(json.dumps(_CONTROL))
     cluster_start_ts = min(
         (float(n.get("first_seen_ts") or _SERVER_START_TS) for n in nodes.values()),
         default=_SERVER_START_TS,
@@ -277,6 +477,8 @@ def _build_snapshot_payload() -> dict:
         "cluster_start_ts": cluster_start_ts,
         "nodes": nodes,
         "storage": st_copy,
+        "control": ctrl_copy,
+        "update_manifest": _read_update_manifest(),
     }
 
 
@@ -423,10 +625,18 @@ def _render_dashboard_html(live_mode: bool = True) -> bytes:
         if n.get("upload_target"):
             up_cnt = int(n.get("uploaded_packs", 0))
             pend_cnt = int(n.get("pending_uploads", 0))
-            ready_cell = f'<b>{ready}</b> 包<div class="muted" style="font-size:11px">已传 {up_cnt} / 待传 {pend_cnt}</div>'
+            up_st = str(n.get("upload_status") or "")
+            up_note = str(n.get("upload_notice") or "")
+            warn_badge = ""
+            if up_st == "waiting_server":
+                warn_badge = f'<div><span class="badge warn" title="{html_lib.escape(up_note)}">⚠ 上传服务未运行</span></div>'
+            elif up_st == "warning":
+                warn_badge = f'<div><span class="badge warn" title="{html_lib.escape(up_note)}">⚠ {html_lib.escape(str(n.get("upload_state") or "等待中"))}</span></div>'
+            ready_cell = f'<b>{ready}</b> 包<div class="muted" style="font-size:11px">已传 {up_cnt} / 待传 {pend_cnt}</div>{warn_badge}'
         else:
             ready_cell = f'<b>{ready}</b> 包'
-        err_raw = str(n.get("last_error", "") or n.get("upload_error", "") or "")
+        up_st_err = str(n.get("upload_status") or "")
+        err_raw = str(n.get("last_error", "") or (n.get("upload_error", "") if up_st_err == "error" else "") or "")
         err_cell = f'<span class="errtxt" title="{html_lib.escape(err_raw)}">{html_lib.escape(err_raw)}</span>' if err_raw else '<span class="muted">-</span>'
         pid = html_lib.escape(str(n.get("pc_id", "?")))
         start_ts = float(n.get("first_seen_ts") or n.get("started_ts") or n.get("ts") or now)
@@ -437,7 +647,8 @@ def _render_dashboard_html(live_mode: bool = True) -> bytes:
         cpu_thr = int(n.get("cpu_threads") or 0)
         cpu_line = f'<div class="subline muted">CPU: {html_lib.escape(cpu_name)}' + (f' ({cpu_thr}T)' if cpu_thr else '') + '</div>' if cpu_name else (f'<div class="subline muted">CPU: {cpu_thr}T</div>' if cpu_thr else '')
         hw_meta_line = _hw_meta_subline_html(n)
-        hw_cell = f'<div>{html_lib.escape(str(n.get("gpu_name","-")))} ({int(n.get("workers",0))}w · {cam_tag})</div>{cpu_line}{hw_meta_line}'
+        ver_tag = f' <span class="tag hwos">v{html_lib.escape(str(n.get("code_version")))}</span>' if n.get("code_version") else ""
+        hw_cell = f'<div>{html_lib.escape(str(n.get("gpu_name","-")))} ({int(n.get("workers",0))}w · {cam_tag}){ver_tag}</div>{cpu_line}{hw_meta_line}'
         if not is_offline:
             rows_html.append(
                 f"<tr>"
@@ -594,7 +805,10 @@ function renderAll(data) {
     sanding: {label:'打磨机器人', cls:'r-sand', total:0, online:0, hours:0, packs:0},
     putty_spray: {label:'喷涂+刮腻子一体机', cls:'r-putty', total:0, online:0, hours:0, packs:0},
   };
-  const rows = [], thumbs = [];
+  const rows = [], thumbs = [], waitUploadNodes = [];
+  let waitPendingSum = 0;
+  const ctrlAll = data.control || {global:{}, nodes:{}};
+  const ctrlNodes = ctrlAll.nodes || {};
   for (const n of nodes) {
     const age = Math.max(0, now - Number(n.ts || 0));
     const isOn = age < 45;
@@ -616,8 +830,23 @@ function renderAll(data) {
     const eps = Number(n.done_episodes || 0);
     const fail = Number(n.failed_episodes || 0);
     const ready = Number(n.ready_packs ?? eps);
+    const upSt = String(n.upload_status || '');
+    const upNote = String(n.upload_notice || '');
+    if (!isOffline && (upSt === 'waiting_server' || upSt === 'warning')) {
+      waitUploadNodes.push({pc_id: n.pc_id, target: n.upload_target || '', pending: Number(n.pending_uploads || 0), note: upNote});
+      waitPendingSum += Number(n.pending_uploads || 0);
+    }
+    const upWarnBadge = (upSt === 'waiting_server')
+      ? `<div><span class="badge warn" title="${esc(upNote || '上传服务未运行，本地排队等待连接')}">⚠ 上传服务未运行</span></div>`
+      : (upSt === 'warning' ? `<div><span class="badge warn" title="${esc(upNote)}">⚠ ${esc(n.upload_state || '等待中')}</span></div>` : '');
+    const localUpCnt = Number(n.local_uploaded_packs || 0);
+    const localUpGb = Number(n.local_uploaded_gb || 0);
+    const localUpLine = (n.upload_target && localUpCnt > 0)
+      ? `<div class="muted" style="font-size:10px">本地已传可清 ${localUpCnt} 包 (${localUpGb.toFixed(1)}G)</div>`
+      : '';
+    const purgeLine = n.last_purge_result ? `<div class="muted" style="font-size:10px" title="${esc(n.last_purge_result)}">${esc(n.last_purge_result)}</div>` : '';
     const readyHtml = n.upload_target
-      ? `<b>${ready}</b> 包<div class="muted" style="font-size:11px">已传 ${Number(n.uploaded_packs || 0)} / 待传 ${Number(n.pending_uploads || 0)}</div>`
+      ? `<b>${ready}</b> 包<div class="muted" style="font-size:11px">已传 ${Number(n.uploaded_packs || 0)} / 待传 ${Number(n.pending_uploads || 0)}</div>${localUpLine}${purgeLine}${upWarnBadge}`
       : `<b>${ready}</b> 包`;
     totHrs += hrs; totEps += eps; totFail += fail; totReady += ready;
     if (isOn) { online++; totSpdMin += spdMin; }
@@ -633,19 +862,28 @@ function renderAll(data) {
 
     const badge = isOn ? '<span class="badge ok">在线</span>' : (age < 180 ? '<span class="badge warn">延迟</span>' : '<span class="badge err">离线</span>');
     const rmBtn = isOffline ? ` <button class="rmbtn" onclick='removeNode(${JSON.stringify(String(n.pc_id || ''))})'>移除</button>` : '';
+    const ctrlBtn = ` <button class="ctrlbtn" onclick='openNodeCtrl(${JSON.stringify(String(n.pc_id || ''))})'>控制</button>`;
+    const hasOv = Boolean(ctrlNodes[n.pc_id] && Object.values(ctrlNodes[n.pc_id]).some(v => v !== null && v !== undefined));
+    const ovTag = hasOv ? ' <span class="tag home" title="该机器使用独立覆盖配置">独立配置</span>' : '';
+    const rMode = String(n.run_mode || 'produce_and_upload');
+    const modeTag = rMode === 'upload_only'
+      ? ' <span class="badge warn" style="font-size:10px">仅上传</span>'
+      : (rMode === 'paused' ? ' <span class="badge info" style="font-size:10px">已暂停</span>' : '');
+    const verTag = n.code_version ? ` <span class="tag hwos">v${esc(n.code_version)}</span>` : '';
+    const updNote = n.update_state ? `<div class="subline" style="color:#79c0ff">${esc(n.update_state)}</div>` : '';
     const cpuName = String(n.cpu_name || '').trim();
     const cpuThr = Number(n.cpu_threads || 0);
     const cpuLine = cpuName
       ? `<div class="subline muted">CPU: ${esc(cpuName)}${cpuThr ? ' (' + cpuThr + 'T)' : ''}</div>`
       : (cpuThr ? `<div class="subline muted">CPU: ${cpuThr}T</div>` : '');
     const hwMetaLine = hwMetaSublineHtml(n);
-    const err = String(n.last_error || n.upload_error || '');
+    const err = String(n.last_error || (upSt === 'error' ? (n.upload_error || '') : '') || '');
     const errHtml = err ? `<span class="errtxt" title="${esc(err)}">${esc(err)}</span>` : '<span class="muted">-</span>';
     rows.push(`<tr>
-      <td class="idcol"><b>${esc(n.pc_id)}</b>${ipSublineHtml(n)}</td>
-      <td class="nowrap">${badge}${rmBtn}</td>
+      <td class="idcol"><b>${esc(n.pc_id)}</b>${ovTag}${modeTag}${ipSublineHtml(n)}</td>
+      <td class="nowrap">${badge}${ctrlBtn}${rmBtn}</td>
       <td class="nowrap">${uptime}</td>
-      <td class="hwcol"><div>${esc(n.gpu_name || '-')} (${Number(n.workers || 0)}w · ${camTag})</div>${cpuLine}${hwMetaLine}</td>
+      <td class="hwcol"><div>${esc(n.gpu_name || '-')} (${Number(n.workers || 0)}w · ${camTag})${verTag}</div>${cpuLine}${hwMetaLine}${updNote}</td>
       <td class="perfcol">${perfCellHtml(n)}</td>
       <td class="nowrap"><span class="badge ${rm.cls}">${esc(rm.label)}</span></td>
       <td class="nowrap">${readyHtml}</td>
@@ -731,8 +969,147 @@ function renderAll(data) {
   document.getElementById('kReady').textContent = `${totReady} 包`;
   document.getElementById('kEps').textContent = `${totEps} / ${totFail}`;
   document.getElementById('mainBar').style.width = `${pct.toFixed(2)}%`;
+  const uwBar = document.getElementById('uploadWarnBar');
+  if (uwBar) {
+    if (waitUploadNodes.length) {
+      const targets = [...new Set(waitUploadNodes.map(x => x.target).filter(Boolean))].join(', ');
+      uwBar.innerHTML = `<span class="badge warn" style="font-size:13px;padding:6px 12px;">⚠ 上传服务未运行：${waitUploadNodes.length} 台工作机正在本地安全排队等待（共待传 ${waitPendingSum} 包，不超时、不丢包）${targets ? ' · 目标：' + esc(targets) : ''}</span>`;
+      uwBar.style.display = 'flex';
+    } else {
+      uwBar.innerHTML = '';
+      uwBar.style.display = 'none';
+    }
+  }
   document.getElementById('tblBody').innerHTML = rows.length ? rows.join('') : `<tr><td colspan="14" style="text-align:center;opacity:.6;padding:26px;">${emptyMsg}</td></tr>`;
   document.getElementById('thumbGrid').innerHTML = thumbs.join('');
+}
+function openGlobalCtrl() {
+  const c = (_lastData && _lastData.control && _lastData.control.global) || {};
+  document.getElementById('gRunMode').value = c.run_mode || 'produce_and_upload';
+  document.getElementById('gWorkers').value = (c.workers === undefined || c.workers === null || c.workers === '') ? 'auto' : String(c.workers);
+  document.getElementById('gUpMode').value = c.upload_target_mode || 'local';
+  document.getElementById('gUpTarget').value = c.upload_target || '';
+  document.getElementById('gUpUser').value = c.upload_user || 'kelan';
+  document.getElementById('gUpPass').value = c.upload_pass || 'kelan@123';
+  document.getElementById('gDelAfter').value = (c.delete_after_upload === true) ? 'true' : (c.delete_after_upload === false ? 'false' : '');
+  document.getElementById('gApplyMode').value = c.apply_mode || 'graceful';
+  refreshUpdateManifestUI();
+  switchCtrlTab('global');
+  document.getElementById('ctrlModal').classList.add('open');
+}
+function closeGlobalCtrl() { document.getElementById('ctrlModal').classList.remove('open'); }
+function switchCtrlTab(t) {
+  document.getElementById('ctabGlobal').style.display = (t === 'global') ? 'block' : 'none';
+  document.getElementById('ctabUpdate').style.display = (t === 'update') ? 'block' : 'none';
+  document.getElementById('cBtnGlobal').className = 'tabbtn' + (t === 'global' ? ' active' : '');
+  document.getElementById('cBtnUpdate').className = 'tabbtn' + (t === 'update' ? ' active' : '');
+}
+function refreshUpdateManifestUI() {
+  const mf = _lastData && _lastData.update_manifest;
+  const box = document.getElementById('updManifestInfo');
+  if (!box) return;
+  if (mf && mf.version) {
+    box.innerHTML = `<div><b>当前 VPS 可推送版本：</b>v${esc(mf.version)} &nbsp;·&nbsp; <span class="muted">${(Number(mf.size_bytes||0)/1024).toFixed(1)} KB</span></div>`
+      + `<div class="muted" style="font-size:12px;margin-top:4px;">SHA-256: <code>${esc(String(mf.sha256||'').slice(0,24))}...</code> · 文件数 ${Number(mf.file_count||0)} · ${esc(mf.notes||'')}</div>`;
+    document.getElementById('pushVer').value = mf.version;
+  } else {
+    box.innerHTML = '<span class="muted">VPS 暂无已上传的更新包（请先上传 kelan_update_bundle.zip 或由 VPS 助手放置到 /opt/kelan/updates/）</span>';
+  }
+}
+async function saveGlobalCtrl() {
+  const delRaw = document.getElementById('gDelAfter').value;
+  const body = {
+    run_mode: document.getElementById('gRunMode').value,
+    workers: document.getElementById('gWorkers').value.trim() || 'auto',
+    upload_target_mode: document.getElementById('gUpMode').value,
+    upload_target: document.getElementById('gUpTarget').value.trim(),
+    upload_user: document.getElementById('gUpUser').value.trim(),
+    upload_pass: document.getElementById('gUpPass').value,
+    delete_after_upload: delRaw === '' ? null : (delRaw === 'true'),
+    apply_mode: document.getElementById('gApplyMode').value,
+  };
+  const msg = document.getElementById('gSaveMsg');
+  msg.textContent = '保存中...';
+  const res = await fetch('/api/control/global', {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  if (res.ok) { msg.textContent = '✅ 已保存并下发（工作机下次心跳 10s 内自动热生效）'; pollStatus(); }
+  else { msg.textContent = '❌ 保存失败: ' + await res.text(); }
+}
+async function uploadUpdateZip() {
+  const inp = document.getElementById('updFileInp');
+  const msg = document.getElementById('updMsg');
+  if (!inp.files || !inp.files.length) { msg.textContent = '请先选择 kelan_update_bundle.zip'; return; }
+  const ver = encodeURIComponent(document.getElementById('updVerInp').value.trim());
+  const notes = encodeURIComponent(document.getElementById('updNotesInp').value.trim());
+  msg.textContent = '上传校验中...';
+  const buf = await inp.files[0].arrayBuffer();
+  const res = await fetch(`/api/updates/upload?version=${ver}&notes=${notes}`, {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/zip'}, body:buf});
+  const txt = await res.text();
+  if (res.ok) { msg.textContent = '✅ 上传校验成功！'; await pollStatus(); refreshUpdateManifestUI(); }
+  else { msg.textContent = '❌ 上传失败: ' + txt; }
+}
+async function pushUpdate(scope, pcId) {
+  const ver = document.getElementById(scope === 'node' ? 'nPushVer' : 'pushVer').value.trim();
+  const mode = document.getElementById(scope === 'node' ? 'nUpdMode' : 'pushApplyMode').value;
+  const msg = document.getElementById(scope === 'node' ? 'nSaveMsg' : 'updMsg');
+  if (!ver) { msg.textContent = '请先填写目标版本号'; return; }
+  const res = await fetch('/api/updates/push', {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'}, body:JSON.stringify({scope, pc_id: pcId || '', version: ver, apply_mode: mode})});
+  if (res.ok) { msg.textContent = `✅ 已推送更新 v${ver} (${scope === 'node' ? pcId : '全部机器'})`; pollStatus(); }
+  else { msg.textContent = '❌ 推送失败: ' + await res.text(); }
+}
+let _editingPcId = '';
+function openNodeCtrl(pcId) {
+  _editingPcId = pcId;
+  const ov = (_lastData && _lastData.control && _lastData.control.nodes && _lastData.control.nodes[pcId]) || {};
+  document.getElementById('nCtrlTitle').textContent = `单机远程控制 — ${pcId}`;
+  document.getElementById('nRunMode').value = ov.run_mode ?? '';
+  document.getElementById('nWorkers').value = (ov.workers === null || ov.workers === undefined) ? '' : String(ov.workers);
+  document.getElementById('nUpMode').value = ov.upload_target_mode ?? '';
+  document.getElementById('nUpTarget').value = ov.upload_target ?? '';
+  document.getElementById('nDelAfter').value = (ov.delete_after_upload === true) ? 'true' : (ov.delete_after_upload === false ? 'false' : '');
+  document.getElementById('nApplyMode').value = ov.apply_mode ?? '';
+  const mf = _lastData && _lastData.update_manifest;
+  document.getElementById('nPushVer').value = (mf && mf.version) ? mf.version : '';
+  document.getElementById('nSaveMsg').textContent = '';
+  document.getElementById('nodeCtrlModal').classList.add('open');
+}
+function closeNodeCtrl() { document.getElementById('nodeCtrlModal').classList.remove('open'); }
+async function saveNodeCtrl() {
+  const rm = document.getElementById('nRunMode').value;
+  const wk = document.getElementById('nWorkers').value.trim();
+  const um = document.getElementById('nUpMode').value;
+  const ut = document.getElementById('nUpTarget').value.trim();
+  const da = document.getElementById('nDelAfter').value;
+  const am = document.getElementById('nApplyMode').value;
+  const body = {
+    pc_id: _editingPcId,
+    overrides: {
+      run_mode: rm === '' ? null : rm,
+      workers: wk === '' ? null : wk,
+      upload_target_mode: um === '' ? null : um,
+      upload_target: ut === '' ? null : ut,
+      delete_after_upload: da === '' ? null : (da === 'true'),
+      apply_mode: am === '' ? null : am,
+    },
+  };
+  const msg = document.getElementById('nSaveMsg');
+  const res = await fetch('/api/control/node', {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  if (res.ok) { msg.textContent = '✅ 已保存单机配置（10s 内热生效）'; pollStatus(); }
+  else { msg.textContent = '❌ 保存失败: ' + await res.text(); }
+}
+async function resetNodeCtrl() {
+  const msg = document.getElementById('nSaveMsg');
+  const res = await fetch('/api/control/node', {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'}, body:JSON.stringify({pc_id:_editingPcId, reset:true})});
+  if (res.ok) { msg.textContent = '✅ 已恢复跟随全局'; pollStatus(); setTimeout(closeNodeCtrl, 500); }
+  else { msg.textContent = '❌ 重置失败'; }
+}
+async function purgeUploaded(scope, pcId) {
+  const who = scope === 'node' ? `机器「${pcId}」` : '全部在线工作机';
+  if (!confirm(`确定向${who}下发「删除已上传的本地包」指令吗？\n\n安全保证：\n- 仅删除同时包含 READY.ok 与 UPLOADED.ok 的已完成已上传目录\n- 未上传包、正在渲染的包、completed_ledger 续跑回执绝对不会被删除`)) return;
+  const msg = document.getElementById(scope === 'node' ? 'nSaveMsg' : 'gSaveMsg');
+  msg.textContent = '正在下发清理指令...';
+  const res = await fetch('/api/control/purge_uploaded', {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'}, body:JSON.stringify({scope, pc_id: pcId || ''})});
+  if (res.ok) { msg.textContent = `✅ 已下发清理指令（${who}将在 10s 内安全清理并回传释放空间）`; pollStatus(); }
+  else { msg.textContent = '❌ 下发失败: ' + await res.text(); }
 }
 setInterval(pollStatus, 5000);
 pollStatus();
@@ -812,6 +1189,17 @@ pollStatus();
   .tabbtn.active {{ background:var(--accent); color:#fff; border-color:var(--accent); }}
   .rmbtn {{ background:transparent; color:#f85149; border:1px solid rgba(248,81,73,.45); border-radius:5px; padding:1px 6px; font-size:11px; cursor:pointer; margin-left:4px; }}
   .rmbtn:hover {{ background:rgba(248,81,73,.16); }}
+  .ctrlbtn {{ background:transparent; color:#79c0ff; border:1px solid rgba(121,192,255,.45); border-radius:5px; padding:1px 6px; font-size:11px; cursor:pointer; margin-left:4px; }}
+  .ctrlbtn:hover {{ background:rgba(121,192,255,.16); }}
+  .modal {{ display:none; position:fixed; inset:0; background:rgba(0,0,0,.72); z-index:990; align-items:center; justify-content:center; padding:18px; }}
+  .modal.open {{ display:flex; }}
+  .mbox {{ background:var(--card); color:var(--fg); border:1px solid var(--border); border-radius:10px; padding:18px 20px; width:min(620px, 96vw); max-height:90vh; overflow-y:auto; box-shadow:0 16px 48px rgba(0,0,0,.5); }}
+  .mhead {{ display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }}
+  .mgrid {{ display:grid; grid-template-columns:150px 1fr; gap:9px 12px; align-items:center; font-size:13px; }}
+  .mgrid input, .mgrid select {{ background:var(--bg); color:var(--fg); border:1px solid var(--border); border-radius:6px; padding:6px 8px; font-size:13px; width:100%; box-sizing:border-box; }}
+  .mfoot {{ display:flex; align-items:center; gap:10px; margin-top:14px; flex-wrap:wrap; }}
+  .pbtn {{ background:var(--accent); color:#fff; border:none; border-radius:6px; padding:7px 14px; cursor:pointer; font-size:13px; font-weight:600; }}
+  .sbtn {{ background:var(--bg); color:var(--fg); border:1px solid var(--border); border-radius:6px; padding:7px 12px; cursor:pointer; font-size:13px; }}
   .nowrap {{ white-space:nowrap; }}
   .errtxt {{ color:#f85149; font-weight:600; }}
   .muted {{ color:var(--muted); }}
@@ -834,6 +1222,7 @@ pollStatus();
     <span id="clusterUptime" class="badge info">集群已运行 {_fmt_duration(now - cluster_start_ts)}</span>
     <span id="syncBadge" class="badge ok">{mode_label}</span>
     <a class="tbtn" href="/charts" style="text-decoration:none;background:var(--card);color:var(--fg);border:1px solid var(--border);border-radius:6px;padding:6px 12px;font-size:13px;">📊 性能与产出图表</a>
+    <button class="tbtn" onclick="openGlobalCtrl()">⚙ 集群远程控制 / 自动更新</button>
     <button id="multBtn" class="tbtn" onclick="toggleMult()">倍率: 1× 实录</button>
     <button class="tbtn" onclick="toggleTheme()">切换浅色/深色</button>
   </div>
@@ -848,6 +1237,7 @@ pollStatus();
 </div>
 <div class="bar"><div id="mainBar"></div></div>
 <div id="storageBar" style="margin-bottom:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">{storage_banner_html}</div>
+<div id="uploadWarnBar" style="margin-bottom:10px;display:none;flex-wrap:wrap;gap:8px;align-items:center;"></div>
 <div class="robotbar" id="robotBar">{robot_bar_html}</div>
 <div class="tabbar" id="tabBar">
   <button class="tabbtn active" data-tab="online" onclick="setTab('online')">在线 / 延迟 ({cnt_online_tab})</button>
@@ -862,6 +1252,66 @@ pollStatus();
 </div>
 <div class="grid" id="thumbGrid">{''.join(thumbs_html)}</div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lbImg" src=""/><div class="cap" id="lbCap"></div></div>
+<div id="ctrlModal" class="modal" onclick="if(event.target===this)closeGlobalCtrl()">
+  <div class="mbox">
+    <div class="mhead"><h3 style="margin:0">集群远程控制 &amp; VPS 自动更新</h3><button class="sbtn" onclick="closeGlobalCtrl()">关闭</button></div>
+    <div class="tabbar">
+      <button id="cBtnGlobal" class="tabbtn active" onclick="switchCtrlTab('global')">全局统一配置</button>
+      <button id="cBtnUpdate" class="tabbtn" onclick="switchCtrlTab('update')">VPS 自动更新</button>
+    </div>
+    <div id="ctabGlobal">
+      <div class="mgrid">
+        <label>运行模式</label><select id="gRunMode"><option value="produce_and_upload">生产 + 上传</option><option value="upload_only">停止生产 · 仅上传</option><option value="paused">全部暂停（保进度）</option></select>
+        <label>Worker 并发数</label><input id="gWorkers" placeholder="auto 或 1~16"/>
+        <label>上传地址模式</label><select id="gUpMode"><option value="local">保留各机本地配置</option><option value="custom">统一指定新地址（热切换）</option><option value="disabled">临时停用上传</option></select>
+        <label>统一上传地址</label><input id="gUpTarget" placeholder="http://172.17.40.22:8766 或 \\\\IP\\share"/>
+        <label>上传账号 / 密码</label><div style="display:flex;gap:8px"><input id="gUpUser" placeholder="kelan"/><input id="gUpPass" type="password" placeholder="kelan@123"/></div>
+        <label>上传后删本地包</label><select id="gDelAfter"><option value="">保持各机本地设置</option><option value="false">否（保留本地副本）</option><option value="true">是（校验后删本地包）</option></select>
+        <label>生效时机</label><select id="gApplyMode"><option value="graceful">优雅生效（等当前墙跑完，推荐）</option><option value="immediate">立即生效（丢弃未完临时帧）</option></select>
+      </div>
+      <div class="mfoot"><button class="pbtn" onclick="saveGlobalCtrl()">保存并下发全部机器</button><button class="sbtn" style="border-color:rgba(242,204,96,.6);color:#f2cc60" onclick="purgeUploaded('global','')">🧹 一键删除所有机器已上传本地包</button><span id="gSaveMsg" class="muted" style="font-size:12px"></span></div>
+    </div>
+    <div id="ctabUpdate" style="display:none">
+      <div id="updManifestInfo" style="padding:10px;border:1px solid var(--border);border-radius:8px;margin-bottom:12px;font-size:13px"></div>
+      <div class="mgrid">
+        <label>上传更新包 (.zip)</label><input id="updFileInp" type="file" accept=".zip"/>
+        <label>版本号（可选）</label><input id="updVerInp" placeholder="自动读取包内 VERSION.json"/>
+        <label>更新说明</label><input id="updNotesInp" placeholder="例如：腻子 v4 底部起喷修复"/>
+      </div>
+      <div class="mfoot"><button class="pbtn" onclick="uploadUpdateZip()">上传到 VPS 并校验</button></div>
+      <hr style="border:none;border-top:1px solid var(--border);margin:14px 0"/>
+      <div class="mgrid">
+        <label>推送目标版本</label><input id="pushVer" placeholder="例如：2026.12.29.1"/>
+        <label>更新切换方式</label><select id="pushApplyMode"><option value="graceful">优雅更新（等当前墙完结后重启，推荐）</option><option value="immediate">立即重启更新</option></select>
+      </div>
+      <div class="mfoot"><button class="pbtn" onclick="pushUpdate('global','')">推送全部工作机更新</button><span id="updMsg" class="muted" style="font-size:12px"></span></div>
+    </div>
+  </div>
+</div>
+<div id="nodeCtrlModal" class="modal" onclick="if(event.target===this)closeNodeCtrl()">
+  <div class="mbox">
+    <div class="mhead"><h3 id="nCtrlTitle" style="margin:0">单机远程控制</h3><button class="sbtn" onclick="closeNodeCtrl()">关闭</button></div>
+    <div class="mgrid">
+      <label>运行模式</label><select id="nRunMode"><option value="">跟随全局</option><option value="produce_and_upload">生产 + 上传</option><option value="upload_only">停止生产 · 仅上传</option><option value="paused">全部暂停</option></select>
+      <label>Worker 并发数</label><input id="nWorkers" placeholder="留空跟随全局，或填 auto / 1~16"/>
+      <label>上传地址模式</label><select id="nUpMode"><option value="">跟随全局</option><option value="local">本地配置</option><option value="custom">单独指定地址</option><option value="disabled">停用上传</option></select>
+      <label>单独上传地址</label><input id="nUpTarget" placeholder="http://172.17.40.22:8766"/>
+      <label>上传后删本地包</label><select id="nDelAfter"><option value="">跟随全局</option><option value="false">否（保留本地）</option><option value="true">是（删本地）</option></select>
+      <label>生效时机</label><select id="nApplyMode"><option value="">跟随全局</option><option value="graceful">优雅生效（推荐）</option><option value="immediate">立即生效</option></select>
+    </div>
+    <div class="mfoot">
+      <button class="pbtn" onclick="saveNodeCtrl()">保存单机覆盖配置</button>
+      <button class="sbtn" onclick="resetNodeCtrl()">恢复跟随全局</button>
+      <button class="sbtn" style="border-color:rgba(242,204,96,.6);color:#f2cc60" onclick="purgeUploaded('node', _editingPcId)">🧹 删除本机已上传本地包</button>
+    </div>
+    <hr style="border:none;border-top:1px solid var(--border);margin:14px 0"/>
+    <div class="mgrid">
+      <label>单机灰度更新版本</label><input id="nPushVer" placeholder="例如：2026.12.29.1"/>
+      <label>切换方式</label><select id="nUpdMode"><option value="graceful">优雅更新（推荐）</option><option value="immediate">立即重启更新</option></select>
+    </div>
+    <div class="mfoot"><button class="pbtn" onclick="pushUpdate('node', _editingPcId)">仅推送此机器更新</button><span id="nSaveMsg" class="muted" style="font-size:12px"></span></div>
+  </div>
+</div>
 <script>
 function applyTheme(t) {{
   document.documentElement.setAttribute('data-theme', t);
@@ -1405,6 +1855,49 @@ class MonitorHandler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if parsed.path.startswith("/api/control"):
+            with _LOCK:
+                ctrl_copy = json.loads(json.dumps(_CONTROL))
+            body = json.dumps({"control": ctrl_copy, "update_manifest": _read_update_manifest()}).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if parsed.path.startswith("/api/updates/manifest"):
+            mf = _read_update_manifest()
+            body = json.dumps(mf if mf else {"available": False}).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if parsed.path.startswith("/api/updates/download"):
+            mf = _read_update_manifest()
+            bf = (_UPDATES_DIR / "bundle.zip") if _UPDATES_DIR is not None else None
+            if not mf or bf is None or not bf.is_file():
+                self.send_response(404)
+                self.end_headers()
+                self.wfile.write(b"No update bundle available")
+                return
+            sz = bf.stat().st_size
+            self.send_response(200)
+            self.send_header("Content-Type", "application/zip")
+            self.send_header("Content-Length", str(sz))
+            self.send_header("X-SHA256", str(mf.get("sha256") or ""))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            with bf.open("rb") as f:
+                while True:
+                    chunk = f.read(256 * 1024)
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+            return
         if parsed.path.startswith("/api/status"):
             body = json.dumps(_build_snapshot_payload()).encode("utf-8")
             self.send_response(200)
@@ -1422,6 +1915,215 @@ class MonitorHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self) -> None:
+        parsed_post = urlparse(self.path)
+        p_path = parsed_post.path
+        if p_path == "/api/control/global":
+            if not self._check_auth():
+                return
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length) if length > 0 else b"{}"
+            try:
+                patch = json.loads(raw.decode("utf-8"))
+                if not isinstance(patch, dict):
+                    raise ValueError("JSON object expected")
+                clean = _sanitize_control_patch(patch, allow_none=False)
+                with _LOCK:
+                    _CONTROL.setdefault("global", _default_control()["global"]).update(clean)
+                    _CONTROL["revision"] = int(_CONTROL.get("revision", 0)) + 1
+                    _save_control_unlocked()
+                    resp_obj = {"ok": True, "revision": _CONTROL["revision"], "global": dict(_CONTROL["global"])}
+                body = json.dumps(resp_obj, ensure_ascii=False).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            except Exception as e:
+                self.send_response(400)
+                self.end_headers()
+                self.wfile.write(str(e).encode("utf-8"))
+            return
+        if p_path == "/api/control/node":
+            if not self._check_auth():
+                return
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length) if length > 0 else b"{}"
+            try:
+                req_obj = json.loads(raw.decode("utf-8"))
+                pc_id = str(req_obj.get("pc_id") or "").strip()
+                if not pc_id:
+                    raise ValueError("pc_id required")
+                with _LOCK:
+                    nmap = _CONTROL.setdefault("nodes", {})
+                    if req_obj.get("reset"):
+                        nmap.pop(pc_id, None)
+                    else:
+                        ov_raw = req_obj.get("overrides") if isinstance(req_obj.get("overrides"), dict) else req_obj
+                        clean = _sanitize_control_patch(ov_raw, allow_none=True)
+                        cur = dict(nmap.get(pc_id) or {})
+                        for k, v in clean.items():
+                            if v is None:
+                                cur.pop(k, None)
+                            else:
+                                cur[k] = v
+                        if cur:
+                            nmap[pc_id] = cur
+                        else:
+                            nmap.pop(pc_id, None)
+                    _CONTROL["revision"] = int(_CONTROL.get("revision", 0)) + 1
+                    _save_control_unlocked()
+                    resp_obj = {"ok": True, "revision": _CONTROL["revision"], "pc_id": pc_id, "overrides": dict(nmap.get(pc_id) or {})}
+                body = json.dumps(resp_obj, ensure_ascii=False).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            except Exception as e:
+                self.send_response(400)
+                self.end_headers()
+                self.wfile.write(str(e).encode("utf-8"))
+            return
+        if p_path == "/api/control/purge_uploaded":
+            if not self._check_auth():
+                return
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length) if length > 0 else b"{}"
+            try:
+                req_obj = json.loads(raw.decode("utf-8"))
+                scope = str(req_obj.get("scope") or "global")
+                nonce = f"{time.strftime('%Y%m%d%H%M%S')}_{os.urandom(3).hex()}"
+                with _LOCK:
+                    if scope == "node":
+                        pc_id = str(req_obj.get("pc_id") or "").strip()
+                        if not pc_id:
+                            raise ValueError("pc_id required for scope=node")
+                        cur = dict(_CONTROL.setdefault("nodes", {}).get(pc_id) or {})
+                        cur["purge_uploaded_nonce"] = nonce
+                        _CONTROL["nodes"][pc_id] = cur
+                    else:
+                        _CONTROL.setdefault("global", _default_control()["global"])["purge_uploaded_nonce"] = nonce
+                    _CONTROL["revision"] = int(_CONTROL.get("revision", 0)) + 1
+                    _save_control_unlocked()
+                    rev = _CONTROL["revision"]
+                body = json.dumps({"ok": True, "revision": rev, "nonce": nonce, "scope": scope}, ensure_ascii=False).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            except Exception as e:
+                self.send_response(400)
+                self.end_headers()
+                self.wfile.write(str(e).encode("utf-8"))
+            return
+        if p_path == "/api/updates/upload":
+            if not self._check_auth():
+                return
+            if _UPDATES_DIR is None:
+                self.send_response(500)
+                self.end_headers()
+                self.wfile.write(b"updates dir not configured")
+                return
+            length = int(self.headers.get("Content-Length", "0"))
+            if length <= 0 or length > _MAX_UPDATE_BYTES:
+                self.send_response(413 if length > _MAX_UPDATE_BYTES else 400)
+                self.end_headers()
+                self.wfile.write(b"Invalid update bundle size")
+                return
+            _UPDATES_DIR.mkdir(parents=True, exist_ok=True)
+            tmp_zip = _UPDATES_DIR / "bundle.zip.upload_tmp"
+            try:
+                rem = length
+                with tmp_zip.open("wb") as out_f:
+                    while rem > 0:
+                        chunk = self.rfile.read(min(256 * 1024, rem))
+                        if not chunk:
+                            break
+                        out_f.write(chunk)
+                        rem -= len(chunk)
+                if rem != 0:
+                    tmp_zip.unlink(missing_ok=True)
+                    raise ValueError("Short upload body")
+                ok, info, zip_ver = _validate_update_zip(tmp_zip)
+                if not ok:
+                    tmp_zip.unlink(missing_ok=True)
+                    self.send_response(400)
+                    self.end_headers()
+                    self.wfile.write(info.encode("utf-8"))
+                    return
+                qs = parse_qs(parsed_post.query)
+                ver = (qs.get("version") or [""])[0].strip() or zip_ver or time.strftime("%Y.%m.%d.%H%M")
+                notes = (qs.get("notes") or [""])[0].strip()
+                sha = _sha256_file(tmp_zip)
+                sz = tmp_zip.stat().st_size
+                final_zip = _UPDATES_DIR / "bundle.zip"
+                os.replace(tmp_zip, final_zip)
+                manifest = {
+                    "version": ver,
+                    "sha256": sha,
+                    "size_bytes": sz,
+                    "file_count": int(info),
+                    "built_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                    "notes": notes,
+                }
+                tmp_mf = _UPDATES_DIR / "manifest.json.tmp"
+                tmp_mf.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
+                os.replace(tmp_mf, _UPDATES_DIR / "manifest.json")
+                body = json.dumps({"ok": True, "manifest": manifest}, ensure_ascii=False).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            except Exception as e:
+                tmp_zip.unlink(missing_ok=True)
+                self.send_response(400)
+                self.end_headers()
+                self.wfile.write(str(e).encode("utf-8"))
+            return
+        if p_path == "/api/updates/push":
+            if not self._check_auth():
+                return
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length) if length > 0 else b"{}"
+            try:
+                req_obj = json.loads(raw.decode("utf-8"))
+                ver = str(req_obj.get("version") or "").strip()
+                amode = "immediate" if str(req_obj.get("apply_mode") or "graceful") == "immediate" else "graceful"
+                scope = str(req_obj.get("scope") or "global")
+                mf = _read_update_manifest()
+                if not ver or not mf or str(mf.get("version") or "") != ver:
+                    self.send_response(400)
+                    self.end_headers()
+                    self.wfile.write(b"Requested version not found in VPS update manifest")
+                    return
+                with _LOCK:
+                    if scope == "node":
+                        pc_id = str(req_obj.get("pc_id") or "").strip()
+                        if not pc_id:
+                            raise ValueError("pc_id required for scope=node")
+                        cur = dict(_CONTROL.setdefault("nodes", {}).get(pc_id) or {})
+                        cur["desired_version"] = ver
+                        cur["update_apply_mode"] = amode
+                        _CONTROL["nodes"][pc_id] = cur
+                    else:
+                        _CONTROL.setdefault("global", _default_control()["global"])["desired_version"] = ver
+                        _CONTROL["global"]["update_apply_mode"] = amode
+                    _CONTROL["revision"] = int(_CONTROL.get("revision", 0)) + 1
+                    _save_control_unlocked()
+                    rev = _CONTROL["revision"]
+                body = json.dumps({"ok": True, "revision": rev, "version": ver, "scope": scope}, ensure_ascii=False).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            except Exception as e:
+                self.send_response(400)
+                self.end_headers()
+                self.wfile.write(str(e).encode("utf-8"))
+            return
         if self.path.startswith("/api/storage_report"):
             if not self._check_auth():
                 return
@@ -1518,10 +2220,12 @@ class MonitorHandler(BaseHTTPRequestHandler):
                     _STATE_FILE.write_text(json.dumps(lite, indent=2, ensure_ascii=False), encoding="utf-8")
             _record_metrics_point(force=(not _METRICS.get("cluster")))
             _write_snapshot_once()
+            resp_b = json.dumps({"ok": True, "control": _effective_control_for_node(pc_id)}, ensure_ascii=False).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(resp_b)))
             self.end_headers()
-            self.wfile.write(b'{"ok":true}')
+            self.wfile.write(resp_b)
         except Exception as e:
             self.send_response(400)
             self.end_headers()
@@ -1529,13 +2233,15 @@ class MonitorHandler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    global _GOAL_HOURS, _STATE_FILE, _SNAPSHOT_FILE, _METRICS_FILE, _STORAGE_FILE, _AUTH_USER, _AUTH_PASS
+    global _GOAL_HOURS, _STATE_FILE, _SNAPSHOT_FILE, _METRICS_FILE, _STORAGE_FILE, _CONTROL_FILE, _UPDATES_DIR, _AUTH_USER, _AUTH_PASS
     parser = argparse.ArgumentParser()
     parser.add_argument("--host", type=str, default="0.0.0.0")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--goal-hours", type=float, default=2000.0)
     parser.add_argument("--state-file", type=Path, default=Path("cluster_state.json"))
     parser.add_argument("--snapshot-html", type=Path, default=Path("cluster_dashboard.html"))
+    parser.add_argument("--control-file", type=Path, default=None)
+    parser.add_argument("--updates-dir", type=Path, default=None)
     parser.add_argument("--auth-user", type=str, default=os.environ.get("MONITOR_USER", "kelan"))
     parser.add_argument("--auth-pass", type=str, default=os.environ.get("MONITOR_PASS", "kelan@123"))
     args = parser.parse_args()
@@ -1544,8 +2250,21 @@ def main() -> None:
     _SNAPSHOT_FILE = args.snapshot_html
     _METRICS_FILE = _STATE_FILE.with_name("cluster_metrics.json")
     _STORAGE_FILE = _STATE_FILE.with_name("cluster_storage.json")
+    _CONTROL_FILE = args.control_file or _STATE_FILE.with_name("cluster_control.json")
+    _UPDATES_DIR = args.updates_dir or _STATE_FILE.with_name("updates")
     _AUTH_USER = args.auth_user
     _AUTH_PASS = args.auth_pass
+    if _CONTROL_FILE.exists():
+        try:
+            loaded_c = json.loads(_CONTROL_FILE.read_text(encoding="utf-8"))
+            if isinstance(loaded_c, dict):
+                _CONTROL["revision"] = int(loaded_c.get("revision", 0))
+                if isinstance(loaded_c.get("global"), dict):
+                    _CONTROL["global"].update(loaded_c["global"])
+                if isinstance(loaded_c.get("nodes"), dict):
+                    _CONTROL["nodes"] = loaded_c["nodes"]
+        except Exception:
+            pass
     if _STATE_FILE.exists():
         try:
             _NODES.update(json.loads(_STATE_FILE.read_text(encoding="utf-8")))

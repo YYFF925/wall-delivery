@@ -224,6 +224,21 @@ ROBOT_PACK_SPECS = {
         "robot_title": "喷涂+刮腻子一体机",
         "pack_prefix": "putty_",
     },
+    "all": {
+        "all_in_one": True,
+        "model_dirs": [
+            "assets/robots/P320_Max_mjcf",
+            "assets/robots/Robot_01_TripleDisc_mjcf",
+            "assets/robots/Robot_03_DualBlade_mjcf",
+        ],
+        "profile_rel": "configs/robots/p320_max_spray.yaml",
+        "approved_rel": "configs/approved_stations_3m2.json",
+        "pack_dir_name": "wall_delivery_all_in_one_pack",
+        "zip_name": "wall_delivery_all_in_one.zip",
+        "arc_root": "wall_delivery_all_in_one",
+        "robot_title": "三合一全机型（启动选 1/2/3）",
+        "pack_prefix": "spray_/sand_/putty_",
+    },
 }
 
 
@@ -237,10 +252,22 @@ def _copy_project_assets(pack_dir: Path, robot_spec: dict) -> None:
 
     _copy_dir("assets/scenes/interior_baked_3m2_mjcf")
     _copy_dir("assets/scenes/interior_baked_mjcf/textures")
-    _copy_dir(robot_spec["model_dir"])
+    model_dirs = robot_spec.get("model_dirs") or [robot_spec["model_dir"]]
+    for md in model_dirs:
+        _copy_dir(md)
     _copy_dir("configs")
-    _copy_dir("scripts/production", ignore_fn=lambda d, cs: {c for c in cs if c in {"__pycache__", "build_portable_pack.py", "screen_new_robots_stations.py"} or c.endswith(".pyc")})
+    _copy_dir(
+        "scripts/production",
+        ignore_fn=lambda d, cs: {
+            c for c in cs
+            if c in {"__pycache__", "build_portable_pack.py", "build_update_bundle.py", "build_vps_pack.py", "screen_new_robots_stations.py"}
+            or c.endswith(".pyc")
+        },
+    )
     shutil.copy2(ROOT / "scripts" / "fast_rgbd_renderer.py", pack_dir / "scripts" / "fast_rgbd_renderer.py")
+    ver_src = ROOT / "scripts" / "production" / "VERSION.json"
+    if ver_src.is_file():
+        shutil.copy2(ver_src, pack_dir / "VERSION.json")
 
 
 def _write_exec_sh(path: Path, content: str) -> None:
@@ -273,8 +300,11 @@ def _write_launchers(
     profile_rel = robot_spec["profile_rel"]
     robot_title = robot_spec["robot_title"]
     pack_prefix = robot_spec["pack_prefix"]
+    is_aio = bool(robot_spec.get("all_in_one"))
     n_walls = len(json.loads((ROOT / approved_rel).read_text(encoding="utf-8")))
     mcfg = {
+        "all_in_one": is_aio,
+        "robot_choice": "",
         "pc_id": pc_id or "",
         "pc_label": "",
         "target_hours": target_hours,
@@ -294,15 +324,16 @@ def _write_launchers(
     }
     (pack_dir / "machine_config.json").write_text(json.dumps(mcfg, indent=2, ensure_ascii=False), encoding="utf-8")
 
+    entry_script = "worker_launcher.py" if is_aio else "worker_daemon.py"
     if target_os == "windows":
-        bat_one_click = """@echo off
+        bat_one_click = f"""@echo off
 setlocal
 set "ROOT=%~dp0"
 set "PATH=%ROOT%runtime\\bin;%PATH%"
 set "PYTHONNOUSERSITE=1"
 set "PYTHONHOME=%ROOT%runtime\\python"
 set "PYTHONIOENCODING=utf-8"
-"%ROOT%runtime\\python\\python.exe" "%ROOT%scripts\\production\\worker_daemon.py"
+"%ROOT%runtime\\python\\python.exe" "%ROOT%scripts\\production\\{entry_script}"
 pause
 """
         bat_status = """@echo off
@@ -315,14 +346,14 @@ if exist "%ROOT%output_data\\live_status.html" (
   pause
 )
 """
-        bat_smoke = """@echo off
+        bat_smoke = f"""@echo off
 setlocal
 set "ROOT=%~dp0..\\"
 set "PATH=%ROOT%runtime\\bin;%PATH%"
 set "PYTHONNOUSERSITE=1"
 set "PYTHONHOME=%ROOT%runtime\\python"
 set "PYTHONIOENCODING=utf-8"
-"%ROOT%runtime\\python\\python.exe" "%ROOT%scripts\\production\\worker_daemon.py" --out-dir "%ROOT%outputs\\smoke_test" --smoke-test
+"%ROOT%runtime\\python\\python.exe" "%ROOT%scripts\\production\\{entry_script}" --out-dir "%ROOT%outputs\\smoke_test" --smoke-test
 pause
 """
         bat_merge = """@echo off
@@ -358,7 +389,42 @@ set "PYTHONIOENCODING=utf-8"
 "%ROOT%runtime\\python\\python.exe" "%ROOT%scripts\\production\\count_total_duration.py" %*
 pause
 """
-        readme = f"""================================================================
+        if is_aio:
+            readme = f"""================================================================
+墙面交付 2,000 小时无头仿真 & LeRobot v3.0 三合一全机型工作端
+================================================================
+
+包含机型（启动时输入 1 / 2 / 3 选择，后续重启 5 秒自动续跑上次选择）：
+  [1] 喷涂机器人          (output_data\\spray\\ready_to_copy\\)
+  [2] 打磨机器人          (output_data\\sander\\ready_to_copy\\)
+  [3] 喷涂+刮腻子一体机    (output_data\\putty\\ready_to_copy\\)
+
+【新机器使用步骤】
+  1. 解压本包到剩余空间 >= 150 GB 的盘（建议 D: 或 E:）。
+  2. 双击“双击开始运行.bat”，按提示输入 1 / 2 / 3 即可全自动开工。
+  3. 随时双击“查看实时进度.bat”打开本机状态页。
+
+【从旧包升级 & 迁移旧包未上传数据（零丢包）】
+  1. 最稳妥：先让旧包把待传包上传完，再停旧包、启动本三合一新包。
+  2. 也可直接迁移：把旧包里的 output_data\\ready_to_copy\\ 整个文件夹复制到本新包的
+     output_data\\ready_to_copy\\ 下；新包启动后会自动扫描并续传所有未带 UPLOADED.ok 的包！
+     （已有 READY.ok 且已上传过的包会自动跳过，汇总机还会按 state_sha256 去重，不会重复统计。）
+
+【公网总控远程控制 & 后续自动更新（无需再重下大包）】
+  - 网址：{monitor_url}（账号：{monitor_user} / 密码：{monitor_pass}）
+  - 可在网页端免重启热切换：运行模式（生产+上传 / 仅上传 / 暂停）、Worker 数量、
+    上传接收地址（例如从 40.22 切到另一台电脑）、上传后是否自动删本地包、
+    一键删除已上传的本地包（仅删除同时含 READY.ok 与 UPLOADED.ok 的目录），以及推送 VPS 自动更新。
+  - 上传服务未运行或暂时断开时，网页只显示黄色提醒，不会报错、不会超时丢包，恢复后自动续传。
+
+【辅助工具（tools\\ 子目录）】
+  - tools\\统计总录制时长.bat     — 双击自动统计单视频 1× 总时长
+  - tools\\启动汇总接收服务.bat   — 启动局域网 HTTP 接收服务（端口 8766）
+  - tools\\1_自检测试.bat         — 跑 2 集短片烟雾自检
+  - tools\\手动汇总合并多个包.bat  — 合并多个 ep_*_DONE 目录为单个 LeRobot v3.0 库
+"""
+        else:
+            readme = f"""================================================================
 墙面交付 2,000 小时无头仿真 & LeRobot v3.0 独立傻瓜包【{robot_title}】
 ================================================================
 
@@ -433,7 +499,7 @@ export PYTHONIOENCODING=utf-8"""
 set -euo pipefail
 ROOT="$(cd "$(dirname "${{BASH_SOURCE[0]}}")" && pwd)"
 {py_detect_root}
-exec "$PY" "$ROOT/scripts/production/worker_daemon.py" "$@"
+exec "$PY" "$ROOT/scripts/production/{entry_script}" "$@"
 """
         sh_status = """#!/usr/bin/env bash
 set -euo pipefail
@@ -454,7 +520,7 @@ fi
 set -euo pipefail
 ROOT="$(cd "$(dirname "${{BASH_SOURCE[0]}}")/.." && pwd)"
 {py_detect_root}
-exec "$PY" "$ROOT/scripts/production/worker_daemon.py" --out-dir "$ROOT/outputs/smoke_test" --smoke-test "$@"
+exec "$PY" "$ROOT/scripts/production/{entry_script}" --out-dir "$ROOT/outputs/smoke_test" --smoke-test "$@"
 """
         sh_merge = f"""#!/usr/bin/env bash
 set -euo pipefail

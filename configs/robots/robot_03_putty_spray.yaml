@@ -7,7 +7,7 @@ model_xml: assets/robots/Robot_03_DualBlade_mjcf/robot_03_dualblade.xml
 scene_xml: assets/scenes/interior_baked_3m2_mjcf/interior_baked_3m2_scene.xml
 wall_catalog: configs/approved_stations_putty_3m2.json
 
-task_description: "Apply putty onto a raw wall by spraying an upward pass, retracting and flipping the dual-blade tool head 180 degrees, then scraping the wall smooth on the return pass."
+task_description: "Apply putty onto a wall by climbing upward with the nozzle above and dual blade flush against the wall (tool_roll=180 deg), retracting and flipping 180 deg to blade-above orientation (tool_roll=0 deg), then sweeping downward to finish-scrape the surface smooth."
 
 # Kinematics & safe workspace (dual blade width 74 cm; nozzle sits 11.8 cm behind blades)
 standoff_range: [1.30, 1.33]
@@ -22,7 +22,7 @@ full_wall_mode: true
 full_wall_max_width_m: 5.5
 cols_per_bay: [1, 1]
 lift_bounds: [0.00, 1.22]
-z_lower_range: [0.32, 1.62]
+z_lower_range: [0.30, 1.62]
 z_upper_range: [1.56, 2.96]
 wall_height: 3.148
 wheel_radius: 0.089
